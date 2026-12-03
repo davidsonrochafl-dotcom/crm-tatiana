@@ -251,6 +251,7 @@
   <main>
     <!-- INÍCIO -->
     <section id="tela-inicio" class="tela ativa">
+      <div id="bannerProxima"></div>
       <div class="cartao">
         <h2>⚑ Pendências</h2>
         <div id="listaPendencias"></div>
@@ -503,11 +504,118 @@ function renderTudo(){
 /* =====================================================================
    INÍCIO — pendências, semana, resumo do mês
    ===================================================================== */
+/* =====================================================================
+   FUSOS HORÁRIOS — a hora gravada é a da CLIENTE (fuso dela);
+   a agenda mostra sempre convertida para o SEU fuso (o do aparelho).
+   ===================================================================== */
+var FUSO_LOCAL = "America/New_York";
+try { FUSO_LOCAL = Intl.DateTimeFormat().resolvedOptions().timeZone || FUSO_LOCAL; } catch(e) {}
+var FUSOS = [
+  { id: "America/Sao_Paulo", nome: "Brasil (Brasília)" },
+  { id: "America/New_York", nome: "EUA — Flórida / Nova York" },
+  { id: "America/Chicago", nome: "EUA — Chicago" },
+  { id: "America/Denver", nome: "EUA — Denver" },
+  { id: "America/Los_Angeles", nome: "EUA — Los Angeles" },
+  { id: "America/Toronto", nome: "Canadá (Toronto)" },
+  { id: "America/Mexico_City", nome: "México (Cidade do México)" },
+  { id: "America/Bogota", nome: "Colômbia (Bogotá)" },
+  { id: "America/Santiago", nome: "Chile (Santiago)" },
+  { id: "America/Argentina/Buenos_Aires", nome: "Argentina (Buenos Aires)" },
+  { id: "Europe/Lisbon", nome: "Portugal" },
+  { id: "Europe/London", nome: "Londres" },
+  { id: "Europe/Amsterdam", nome: "Holanda (Amsterdã)" },
+  { id: "Europe/Madrid", nome: "Espanha (Madri)" },
+  { id: "Europe/Paris", nome: "França (Paris)" },
+  { id: "Europe/Berlin", nome: "Alemanha (Berlim)" },
+  { id: "Europe/Rome", nome: "Itália (Roma)" },
+  { id: "Australia/Sydney", nome: "Austrália (Sydney)" },
+  { id: "Asia/Tokyo", nome: "Japão (Tóquio)" },
+  { id: "UTC", nome: "UTC" }
+];
+function nomeFuso(id){
+  for(var i = 0; i < FUSOS.length; i++) if(FUSOS[i].id === id) return FUSOS[i].nome;
+  return id || "";
+}
+function nomeCurtoFuso(id){
+  if(id === "America/Sao_Paulo") return "Brasil";
+  if(id === "America/New_York") return "Flórida";
+  if(id === "Europe/Amsterdam") return "Holanda";
+  if(id === "Europe/Lisbon") return "Portugal";
+  if(id === "Europe/London") return "Londres";
+  if(id === "Europe/Madrid") return "Espanha";
+  if(id === "Europe/Paris") return "França";
+  if(id === "Europe/Berlin") return "Alemanha";
+  if(id === "Europe/Rome") return "Itália";
+  if(id === "America/Toronto") return "Canadá";
+  if(id === "Australia/Sydney") return "Austrália";
+  if(id === "Asia/Tokyo") return "Japão";
+  return nomeFuso(id);
+}
+function opcoesFuso(sel){
+  return FUSOS.map(function(f){
+    return '<option value="' + f.id + '"' + (f.id === sel ? " selected" : "") + '>' + esc(f.nome) + '</option>';
+  }).join("");
+}
+function instanteDe(data, hora, fuso){
+  var p = String(data).split("-"), h = String(hora || "00:00").split(":");
+  var alvo = Date.UTC(+p[0], +p[1] - 1, +p[2], +h[0], +(h[1] || 0));
+  var chute = alvo;
+  for(var i = 0; i < 3; i++){
+    var ld = new Date(new Date(chute).toLocaleString("en-US", { timeZone: fuso }));
+    var lido = Date.UTC(ld.getFullYear(), ld.getMonth(), ld.getDate(), ld.getHours(), ld.getMinutes());
+    if(alvo - lido === 0) break;
+    chute += (alvo - lido);
+  }
+  return chute;
+}
+function partesEm(ms, fuso){
+  var fmt = new Intl.DateTimeFormat("en-GB", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  var o = {};
+  fmt.formatToParts(new Date(ms)).forEach(function(x){ o[x.type] = x.value; });
+  return { data: o.year + "-" + o.month + "-" + o.day, hora: o.hour + ":" + o.minute };
+}
+function fusoDe(a){ return a.fuso || FUSO_LOCAL; }
+function visaoLocal(a){
+  var ms = instanteDe(a.data, a.hora, fusoDe(a));
+  var p = partesEm(ms, FUSO_LOCAL);
+  return { data: p.data, hora: p.hora, ms: ms };
+}
+function difTexto(a){
+  var f = fusoDe(a);
+  if(f === FUSO_LOCAL) return "";
+  var ms = instanteDe(a.data, a.hora, f);
+  var pc = partesEm(ms, f), pl = partesEm(ms, FUSO_LOCAL);
+  var dc = pc.data.split("-"), dl = pl.data.split("-");
+  var minC = Date.UTC(+dc[0], +dc[1] - 1, +dc[2], +pc.hora.split(":")[0], +pc.hora.split(":")[1]) / 60000;
+  var minL = Date.UTC(+dl[0], +dl[1] - 1, +dl[2], +pl.hora.split(":")[0], +pl.hora.split(":")[1]) / 60000;
+  var dif = minL - minC;
+  if(dif === 0) return "";
+  var abs = Math.abs(dif), hh = Math.floor(abs / 60), mm = abs % 60;
+  var txt = (hh ? hh + "h" : "") + (mm ? mm + "min" : "");
+  return txt + (dif < 0 ? " mais cedo" : " mais tarde");
+}
+function notaFuso(a){
+  var f = fusoDe(a);
+  if(f === FUSO_LOCAL) return "";
+  return a.hora + " no " + nomeCurtoFuso(f);
+}
+function blocoFusoHtml(a){
+  var f = fusoDe(a);
+  if(f === FUSO_LOCAL) return "";
+  var v = visaoLocal(a), dif = difTexto(a);
+  return '<p style="font-size:14px; background:var(--fundo); border-radius:10px; padding:8px 10px;">' +
+    '🕘 Horário da cliente (' + esc(nomeCurtoFuso(f)) + '): <strong>' + esc(a.hora) + '</strong> · ' + fmtData(a.data) + '<br>' +
+    '🕘 Seu horário: <strong>' + esc(v.hora) + '</strong> · ' + fmtData(v.data) +
+    (dif ? ' (' + esc(dif) + ')' : '') + '</p>';
+}
+
 function linhaAtendimento(a, comBandeira){
+  var v = visaoLocal(a), nota = notaFuso(a);
   return '<div class="linha-pendencia">' +
     '<div>' + (comBandeira ? '<span class="bandeira">⚑</span> ' : '') +
       '<strong style="font-weight:400;">' + esc(a.clienteNome) + '</strong><br>' +
-      '<span style="font-size:13px;color:var(--texto-suave);">' + fmtData(a.data) + ' · ' + esc(a.hora) + '</span></div>' +
+      '<span style="font-size:13px;color:var(--texto-suave);">' + fmtData(v.data) + ' · ' + esc(v.hora) +
+      (nota ? ' · ' + esc(nota) : '') + '</span></div>' +
     '<div class="valor">' + fmtMoeda(a.valor) + '</div></div>';
 }
 function renderInicio(){
@@ -520,6 +628,23 @@ function renderInicio(){
     : '<div class="vazio">Nenhum atendimento concluído nesta semana ainda.</div>';
   $("resRecebido").textContent = fmtMoeda(r.recebidoMes);
   $("resPendente").textContent = fmtMoeda(r.pendenteMes);
+  // Próxima consulta (horários já convertidos p/ o fuso dela)
+  var agoraMs = Date.now();
+  var futuros = state.agendamentos
+    .map(function(a){ return { a: a, v: visaoLocal(a) }; })
+    .filter(function(x){ return x.v.ms >= agoraMs - 30 * 60000; })
+    .sort(function(x, y){ return x.v.ms - y.v.ms; });
+  var banner = $("bannerProxima");
+  if(futuros.length){
+    var x = futuros[0], nota = notaFuso(x.a), dif = difTexto(x.a);
+    banner.innerHTML = '<div class="cartao" style="border:2px solid var(--salmao);">' +
+      '<h2>⏰ Próxima consulta</h2>' +
+      '<p style="font-size:16px;">' + esc(x.a.clienteNome) + ' — <strong>' + fmtData(x.v.data) + ' às ' + esc(x.v.hora) + '</strong> (seu horário)</p>' +
+      (nota ? '<p style="font-size:14px;color:var(--texto-suave);">Horário da cliente: ' + esc(nota) + (dif ? ' — para você é ' + esc(dif) : '') + '.</p>' : '') +
+      '</div>';
+  } else {
+    banner.innerHTML = "";
+  }
 }
 
 /* =====================================================================
@@ -547,7 +672,7 @@ function renderMes(){
   for(var i = 0; i < totalCelulas; i++){
     var d = new Date(inicioGrade.getFullYear(), inicioGrade.getMonth(), inicioGrade.getDate() + i);
     var ds = dataStr(d);
-    var doDia = state.agendamentos.filter(function(a){ return a.data === ds; });
+    var doDia = state.agendamentos.filter(function(a){ return visaoLocal(a).data === ds; });
     var bolinhas = "";
     doDia.forEach(function(a){
       bolinhas += '<span class="' + (a.pago ? "b-verde" : "b-salmao") + '">●</span>';
@@ -573,29 +698,35 @@ function renderMes(){
 function renderDia(){
   $("tituloDia").textContent = fmtDataLonga(diaSelecionado);
   var doDia = state.agendamentos
-    .filter(function(a){ return a.data === diaSelecionado; })
-    .sort(function(a,b){ return a.hora.localeCompare(b.hora); });
+    .map(function(a){ return { a: a, v: visaoLocal(a) }; })
+    .filter(function(x){ return x.v.data === diaSelecionado; })
+    .sort(function(x, y){ return x.v.hora.localeCompare(y.v.hora); });
+  function slotHtml(x){
+    var a = x.a, nota = notaFuso(a);
+    return '<div class="slot' + (a.pago ? " pago" : "") + '" data-ag="' + esc(a.id) + '">' +
+      '<span class="hora">' + esc(x.v.hora) + '</span>' +
+      '<span class="quem"><span class="nome">' + esc(a.clienteNome) + '</span><br>' +
+      '<span class="det">' + esc(a.duracaoMin) + ' min · ' + fmtMoeda(a.valor) +
+      (a.pago ? ' · pago' : ' · pendente') +
+      (nota ? '<br>' + esc(nota) : '') + '</span></span>' +
+      (a.pago ? '<span class="check">✓</span>' : '') + '</div>';
+  }
+  var colocados = {};
   var html = "";
   for(var h = 7; h <= 21; h++){
     var hh = pad(h) + ":00";
-    var nesseHorario = doDia.filter(function(a){ return a.hora.substring(0,2) === pad(h); });
+    var nesseHorario = doDia.filter(function(x){ return x.v.hora.substring(0,2) === pad(h); });
     if(!nesseHorario.length){
       html += '<div class="slot livre" data-livre="' + hh + '"><span class="hora">' + hh + '</span><span>+ livre</span></div>';
     } else {
-      nesseHorario.forEach(function(a){
-        html += '<div class="slot' + (a.pago ? " pago" : "") + '" data-ag="' + esc(a.id) + '">' +
-          '<span class="hora">' + esc(a.hora) + '</span>' +
-          '<span class="quem"><span class="nome">' + esc(a.clienteNome) + '</span><br>' +
-          '<span class="det">' + esc(a.duracaoMin) + ' min · ' + fmtMoeda(a.valor) +
-          (a.pago ? ' · pago' : ' · pendente') + '</span></span>' +
-          (a.pago ? '<span class="check">✓</span>' : '') + '</div>';
-      });
+      nesseHorario.forEach(function(x){ colocados[x.a.id] = true; html += slotHtml(x); });
     }
   }
+  doDia.forEach(function(x){ if(!colocados[x.a.id]) html += slotHtml(x); });
   $("colunaDia").innerHTML = html;
   $("colunaDia").querySelectorAll("[data-livre]").forEach(function(el){
     el.addEventListener("click", function(){
-      abrirFichaAgendamento({ data: diaSelecionado, hora: el.getAttribute("data-livre") });
+      abrirFichaAgendamento({ data: diaSelecionado, hora: el.getAttribute("data-livre"), fuso: FUSO_LOCAL });
     });
   });
   $("colunaDia").querySelectorAll("[data-ag]").forEach(function(el){
@@ -634,6 +765,12 @@ function opcoesTerapeuta(selecionado){
 
 function abrirFichaAgendamento(pre){
   pre = pre || {};
+  var fusoInicial = pre.fuso || "";
+  if(!fusoInicial && pre.clienteId){
+    var cliPre = state.clientes.find(function(x){ return x.id === pre.clienteId; });
+    if(cliPre && cliPre.fuso) fusoInicial = cliPre.fuso;
+  }
+  if(!fusoInicial) fusoInicial = "America/Sao_Paulo";
   var ehAdmin = state.usuario.papel === "administrador";
   var listaClientes = state.clientes.map(function(c){
     return '<option value="' + esc(c.nome) + '">';
@@ -650,6 +787,9 @@ function abrirFichaAgendamento(pre){
     '<input id="agData" type="date" value="' + esc(pre.data || diaSelecionado) + '"></div>' +
     '<div><label>Hora</label>' +
     '<input id="agHora" type="time" value="' + esc(pre.hora || "09:00") + '"></div></div>' +
+    '<label>Fuso horário da cliente (a hora acima é no horário DELA)</label>' +
+    '<select id="agFuso">' + opcoesFuso(fusoInicial) + '</select>' +
+    '<p id="agFusoDica" style="font-size:13px; color:var(--texto-suave); margin:4px 0 10px;"></p>' +
     '<div class="duas-col"><div><label>Duração (min)</label>' +
     '<select id="agDuracao">' +
       [30,40,50,60,90].map(function(m){
@@ -665,6 +805,24 @@ function abrirFichaAgendamento(pre){
     '<textarea id="agObs" rows="2">' + esc(pre.observacoes || "") + '</textarea>' +
     '<div class="acoes-linha"><button class="btn" id="agSalvar" type="button">Salvar</button></div>'
   );
+
+  // Dica de conversão do fuso: mostra o equivalente no fuso dela (o do aparelho).
+  function atualizaDicaFuso(){
+    var dica = $("agFusoDica");
+    if(!dica) return;
+    var f = $("agFuso").value;
+    if(!$("agData").value || !$("agHora").value){ dica.textContent = ""; return; }
+    if(f === FUSO_LOCAL){ dica.textContent = "Este é o seu fuso — a hora acima é a hora em que você atende."; return; }
+    var tmp = { data: $("agData").value, hora: $("agHora").value, fuso: f };
+    var v = visaoLocal(tmp), dif = difTexto(tmp);
+    dica.textContent = "Para você: " + v.hora + " de " + fmtData(v.data) +
+      (dif ? " (" + dif + " que o horário dela)" : "") +
+      ". A hora acima é no horário da cliente (" + nomeFuso(f) + ").";
+  }
+  ["agData", "agHora", "agFuso"].forEach(function(id){
+    $(id).addEventListener("change", atualizaDicaFuso);
+  });
+  atualizaDicaFuso();
 
   // Ao escolher um cliente já cadastrado, preenche telefone e id.
   var clienteId = pre.clienteId || "";
@@ -688,6 +846,7 @@ function abrirFichaAgendamento(pre){
       valor: parseFloat($("agValor").value) || 0,
       terapeutaCodigo: $("agTerapeuta").value,
       observacoes: $("agObs").value.trim(),
+      fuso: $("agFuso").value,
       pago: pre.pago || false
     };
     if(!dados.clienteNome){ toast("Informe o nome do cliente."); return; }
@@ -695,8 +854,8 @@ function abrirFichaAgendamento(pre){
     var btn = $("agSalvar"); btn.disabled = true; btn.textContent = "Salvando...";
     call("saveAppointment", codigoAtual, dados).then(function(){
       fecharModal(); toast("Atendimento salvo. 🌿");
-      diaSelecionado = dados.data;
-      var p = dados.data.split("-");
+      diaSelecionado = visaoLocal(dados).data;
+      var p = diaSelecionado.split("-");
       mesVisivel = new Date(Number(p[0]), Number(p[1]) - 1, 1);
       return recarregar();
     }).catch(function(err){ btn.disabled = false; btn.textContent = "Salvar"; erroPadrao(err); });
@@ -709,6 +868,7 @@ function abrirDetalheAgendamento(a){
     '<h2>' + esc(a.clienteNome) + '</h2>' +
     '<p style="color:var(--texto-suave); font-size:14px; margin:4px 0;">' +
       fmtDataLonga(a.data) + ' · ' + esc(a.hora) + ' · ' + esc(a.duracaoMin) + ' min</p>' +
+    blocoFusoHtml(a) +
     (a.telefone ? '<p style="font-size:14px;">📞 ' + esc(a.telefone) + '</p>' : '') +
     '<p style="font-size:15px;">Valor: <strong style="font-weight:400;">' + fmtMoeda(a.valor) + '</strong></p>' +
     (a.observacoes ? '<p style="font-size:14px;">' + esc(a.observacoes) + '</p>' : '') +
@@ -783,6 +943,7 @@ function renderDetalheCliente(c){
       '<h2>' + esc(c.nome) + '</h2>' +
       (c.telefone ? '<p style="font-size:14px;">📞 ' + esc(c.telefone) + '</p>' : '') +
       (c.email ? '<p style="font-size:14px;">✉️ ' + esc(c.email) + '</p>' : '') +
+      (c.fuso ? '<p style="font-size:14px;">🌎 ' + esc(nomeFuso(c.fuso)) + '</p>' : '') +
       (c.observacoes ? '<p style="font-size:14px;">' + esc(c.observacoes) + '</p>' : '') +
       '<div class="acoes-linha">' +
         (whats ? '<button class="btn whats" id="cliWhats" type="button">WhatsApp</button>' : '') +
@@ -804,7 +965,7 @@ function renderDetalheCliente(c){
   if(whats) $("cliWhats").addEventListener("click", function(){ window.open(whats, "_blank"); });
   $("cliEditar").addEventListener("click", function(){ abrirFichaCliente(c); });
   $("cliAgendar").addEventListener("click", function(){
-    abrirFichaAgendamento({ clienteId: c.id, clienteNome: c.nome, telefone: c.telefone, data: diaSelecionado, hora: "09:00" });
+    abrirFichaAgendamento({ clienteId: c.id, clienteNome: c.nome, telefone: c.telefone, data: diaSelecionado, hora: "09:00", fuso: c.fuso || "America/Sao_Paulo" });
   });
   $("cliExcluir").addEventListener("click", function(){
     if(!confirm("Excluir o cadastro de " + c.nome + "? (O histórico fica guardado na planilha.)")) return;
@@ -830,6 +991,7 @@ function abrirFichaCliente(c){
     '<label>Nome</label><input id="fcNome" type="text" value="' + esc(c ? c.nome : "") + '">' +
     '<label>Telefone / WhatsApp</label><input id="fcTelefone" type="tel" value="' + esc(c ? c.telefone : "") + '">' +
     '<label>E-mail</label><input id="fcEmail" type="email" value="' + esc(c ? c.email : "") + '">' +
+    '<label>Fuso horário da cliente</label><select id="fcFuso">' + opcoesFuso(c && c.fuso ? c.fuso : "America/Sao_Paulo") + '</select>' +
     '<label>Observações</label><textarea id="fcObs" rows="3">' + esc(c ? c.observacoes : "") + '</textarea>' +
     '<div class="acoes-linha"><button class="btn" id="fcSalvar" type="button">Salvar</button></div>'
   );
@@ -839,6 +1001,7 @@ function abrirFichaCliente(c){
       nome: $("fcNome").value.trim(),
       telefone: $("fcTelefone").value.trim(),
       email: $("fcEmail").value.trim(),
+      fuso: $("fcFuso").value,
       observacoes: $("fcObs").value.trim(),
       terapeutaCodigo: c ? c.terapeutaCodigo : state.usuario.codigo
     };
@@ -1040,6 +1203,12 @@ function parseFrase(fraseOriginal){
     }
   }
 
+  /* ----- fuso citado na frase ("no Brasil", "da Flórida") ----- */
+  var fusoFrase = null;
+  if(/\bbrasil\b/.test(f)){ fusoFrase = "America/Sao_Paulo"; trechosFora.push("brasil"); }
+  else if(/\bflorida\b/.test(f)){ fusoFrase = "America/New_York"; trechosFora.push("florida"); }
+  else if(/\borlando\b/.test(f)){ fusoFrase = "America/New_York"; trechosFora.push("orlando"); }
+
   /* ----- nome: o que sobra depois de tirar data, hora e palavras de enchimento ----- */
   var resto = f;
   trechosFora.forEach(function(t){ resto = resto.split(t).join(" "); });
@@ -1054,7 +1223,7 @@ function parseFrase(fraseOriginal){
     return p.charAt(0).toUpperCase() + p.slice(1);
   }).join(" ");
 
-  return { nome: nome, data: data || dataStr(agora), hora: hora || "09:00" };
+  return { nome: nome, data: data || dataStr(agora), hora: hora || "09:00", fuso: fusoFrase };
 }
 
 function interpretarFrase(){
@@ -1083,7 +1252,8 @@ function interpretarFrase(){
     clienteNome: existente ? existente.nome : p.nome,
     telefone: existente ? existente.telefone : "",
     data: p.data,
-    hora: p.hora
+    hora: p.hora,
+    fuso: p.fuso || (existente && existente.fuso ? existente.fuso : "America/Sao_Paulo")
   });
 }
 
