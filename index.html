@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM Tatiana Martins — Terapia Familiar</title>
+<style>
+  :root{
+    --creme:#FBF5EC; --creme2:#F5EBDC; --cartao:#FFFDF8;
+    --salmao:#EE9B7A; --salmao-suave:#FBE3D6;
+    --verde:#9CCB9B; --verde-claro:#E3F2DF; --verde-forte:#4E9464;
+    --texto:#4A4238; --texto-suave:#8A7D6D; --borda:#EBDCC8;
+    --vermelho:#D64545; --sombra:0 2px 10px rgba(120,90,50,.08);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    font-weight:300; color:var(--texto); background:var(--creme);
+    font-size:16px; line-height:1.45;
+  }
+  h1,h2,h3{font-weight:400; margin:0;}
+  button{font-family:inherit; cursor:pointer;}
+  input,select,textarea{
+    font-family:inherit; font-weight:300; font-size:16px; color:var(--texto);
+    background:#fff; border:1px solid var(--borda); border-radius:10px;
+    padding:10px 12px; width:100%;
+  }
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--verde); border-color:var(--verde);}
+  label{font-size:13px; color:var(--texto-suave); display:block; margin:10px 0 4px;}
+  .hidden{display:none !important;}
+
+  #telaLogin{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+  .login-card{
+    background:var(--cartao); border:1px solid var(--borda); border-radius:18px;
+    box-shadow:var(--sombra); padding:32px 26px; max-width:380px; width:100%; text-align:center;
+  }
+  .login-card .flor{font-size:34px;}
+  .login-card h1{font-size:22px; margin-top:6px;}
+  .login-card p.sub{color:var(--texto-suave); font-size:14px; margin:6px 0 18px;}
+  .login-card input{text-align:center; letter-spacing:3px; text-transform:uppercase; font-size:18px;}
+  .login-card .campo-normal{letter-spacing:0; text-transform:none; font-size:15px; margin-bottom:8px;}
+  .erro{color:var(--vermelho); font-size:14px; min-height:20px; margin-top:8px;}
+  .codigo-gerado{
+    background:var(--verde-claro); border:1px dashed var(--verde-forte); border-radius:10px;
+    padding:12px; margin-top:12px; font-size:20px; letter-spacing:3px; color:var(--verde-forte);
+  }
+
+  .btn{
+    border:none; border-radius:10px; padding:11px 18px; font-size:15px; font-weight:400;
+    background:var(--salmao); color:#fff; width:100%;
+  }
+  .btn:active{opacity:.85;}
+  .btn.verde{background:var(--verde-forte);}
+  .btn.contorno{background:#fff; color:var(--texto); border:1px solid var(--borda);}
+  .btn.perigo{background:#fff; color:var(--vermelho); border:1px solid #F0C4C4;}
+  .btn.pequeno{width:auto; padding:7px 12px; font-size:13px;}
+  .btn:disabled{opacity:.5; cursor:default;}
+
+  header.topo{
+    background:var(--cartao); border-bottom:1px solid var(--borda);
+    padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+    position:sticky; top:0; z-index:20;
+  }
+  header.topo .marca{font-size:17px;}
+  header.topo .marca small{display:block; color:var(--texto-suave); font-size:12px;}
+  header.topo .quem{font-size:13px; color:var(--texto-suave); text-align:right;}
+  header.topo .quem button{background:none;border:none;color:var(--salmao);font-size:13px;padding:2px 0;}
+  nav.abas{
+    display:flex; gap:6px; padding:10px 12px; background:var(--creme);
+    position:sticky; top:65px; z-index:19; overflow-x:auto;
+  }
+  nav.abas button{
+    border:1px solid var(--borda); background:#fff; color:var(--texto);
+    border-radius:999px; padding:8px 16px; font-size:14px; white-space:nowrap; font-weight:300;
+  }
+  nav.abas button.ativa{background:var(--salmao); border-color:var(--salmao); color:#fff;}
+  main{max-width:980px; margin:0 auto; padding:6px 14px 60px;}
+  section.tela{display:none;}
+  section.tela.ativa{display:block;}
+
+  .cartao{
+    background:var(--cartao); border:1px solid var(--borda); border-radius:14px;
+    box-shadow:var(--sombra); padding:16px; margin-bottom:14px;
+  }
+  .cartao h2{font-size:17px; margin-bottom:10px;}
+
+  .linha-pendencia{
+    display:flex; justify-content:space-between; align-items:center; gap:8px;
+    padding:9px 0; border-bottom:1px solid var(--creme2);
+  }
+  .linha-pendencia:last-child{border-bottom:none;}
+  .bandeira{color:var(--vermelho); font-size:17px;}
+  .valor{font-weight:400; white-space:nowrap;}
+  .resumo-mes{display:flex; gap:12px;}
+  .resumo-mes .bloco{flex:1; border-radius:12px; padding:14px; text-align:center;}
+  .resumo-mes .recebido{background:var(--verde-claro);}
+  .resumo-mes .pendente{background:var(--salmao-suave);}
+  .resumo-mes .bloco .num{font-size:21px; font-weight:400;}
+  .resumo-mes .bloco .rot{font-size:12px; color:var(--texto-suave);}
+  .vazio{color:var(--texto-suave); font-size:14px; padding:6px 0;}
+
+  .mes-nav{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;}
+  .mes-nav button{
+    background:#fff; border:1px solid var(--borda); border-radius:50%;
+    width:36px; height:36px; font-size:18px; color:var(--texto);
+  }
+  .mes-nav .mes-nome{font-size:17px; text-transform:capitalize;}
+  .grade-mes{display:grid; grid-template-columns:repeat(7,1fr); gap:5px;}
+  .grade-mes .dow{text-align:center; font-size:11px; color:var(--texto-suave); padding:2px 0;}
+  .dia{
+    background:#fff; border:1px solid var(--borda); border-radius:10px; min-height:52px;
+    padding:5px 4px; text-align:center; cursor:pointer; font-size:14px;
+  }
+  .dia.outro{opacity:.35;}
+  .dia.hoje{border-color:var(--salmao); box-shadow:inset 0 0 0 1px var(--salmao);}
+  .dia.sel{background:var(--salmao-suave); border-color:var(--salmao);}
+  .dia .bolinhas{margin-top:3px; font-size:10px; line-height:1;}
+  .dia .bolinhas .b-verde{color:var(--verde-forte);}
+  .dia .bolinhas .b-salmao{color:var(--salmao);}
+
+  .frase-bar{display:flex; gap:8px; margin:14px 0;}
+  .frase-bar input{flex:1;}
+  .frase-bar .mic{
+    width:48px; flex:none; border-radius:10px; border:1px solid var(--borda);
+    background:var(--verde-claro); font-size:20px;
+  }
+  .frase-bar .mic.ouvindo{background:var(--salmao); color:#fff;}
+  .frase-bar .vai{
+    width:auto; flex:none; padding:0 16px; border-radius:10px; border:none;
+    background:var(--salmao); color:#fff; font-size:14px;
+  }
+  .frase-ajuda{font-size:12px; color:var(--texto-suave); margin:-6px 0 10px;}
+
+  .coluna-dia h3{font-size:16px; margin:4px 0 10px; text-transform:capitalize;}
+  .slot{
+    border:1px solid var(--borda); border-radius:12px; padding:10px 12px; margin-bottom:8px;
+    background:#fff; display:flex; gap:10px; align-items:flex-start; cursor:pointer;
+  }
+  .slot .hora{font-weight:400; min-width:46px; color:var(--texto-suave);}
+  .slot.livre{color:var(--texto-suave); border-style:dashed; align-items:center;}
+  .slot.pago{background:var(--verde-claro); border-color:var(--verde-forte);}
+  .slot.pago .hora{color:var(--verde-forte);}
+  .slot .quem{flex:1;}
+  .slot .quem .nome{font-weight:400;}
+  .slot .quem .det{font-size:13px; color:var(--texto-suave);}
+  .slot.pago .quem .det{color:var(--verde-forte);}
+  .check{color:var(--verde-forte); font-size:19px; font-weight:700;}
+
+  .busca{margin-bottom:12px;}
+  .cliente-item{
+    background:#fff; border:1px solid var(--borda); border-radius:12px; padding:12px 14px;
+    margin-bottom:8px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px;
+  }
+  .cliente-item .nome{font-weight:400;}
+  .cliente-item .tel{font-size:13px; color:var(--texto-suave);}
+  .nota{
+    border-left:3px solid var(--verde); background:#fff;
+    padding:10px 12px; margin-bottom:8px; border-top:1px solid var(--borda);
+    border-right:1px solid var(--borda); border-bottom:1px solid var(--borda);
+    border-radius:0 10px 10px 0;
+  }
+  .nota .quando{font-size:12px; color:var(--texto-suave); margin-bottom:3px;}
+  .acoes-linha{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+  .acoes-linha .btn{flex:1; min-width:120px;}
+  .whats{background:#25D366 !important; color:#fff;}
+
+  .usuario-item{
+    display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;
+    background:#fff; border:1px solid var(--borda); border-radius:12px; padding:11px 13px; margin-bottom:8px;
+  }
+  .usuario-item .cod{font-size:13px; letter-spacing:2px; color:var(--texto-suave);}
+  .usuario-item.inativo{opacity:.5;}
+  .tag{font-size:11px; border-radius:999px; padding:2px 9px; background:var(--salmao-suave); color:#9A5B3F;}
+  .tag.verde{background:var(--verde-claro); color:var(--verde-forte);}
+
+  .fundo-modal{
+    position:fixed; inset:0; background:rgba(74,66,56,.45); z-index:50;
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  @media(min-width:700px){ .fundo-modal{align-items:center;} }
+  .modal{
+    background:var(--cartao); width:100%; max-width:520px; max-height:92vh; overflow-y:auto;
+    border-radius:18px 18px 0 0; padding:20px;
+  }
+  @media(min-width:700px){ .modal{border-radius:18px;} }
+  .modal h2{font-size:18px; margin-bottom:6px;}
+  .modal .fechar{float:right; background:none; border:none; font-size:22px; color:var(--texto-suave);}
+  .duas-col{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .chave-pago{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    border:1px solid var(--borda); border-radius:12px; padding:12px 14px; margin:14px 0; background:#fff;
+  }
+  .chave-pago.pago{background:var(--verde-claro); border-color:var(--verde-forte);}
+  .interruptor{
+    width:56px; height:30px; border-radius:999px; background:#E4D9C8; border:none; position:relative; flex:none;
+  }
+  .interruptor::after{
+    content:""; position:absolute; top:3px; left:3px; width:24px; height:24px;
+    border-radius:50%; background:#fff; transition:left .15s;
+  }
+  .interruptor.on{background:var(--verde-forte);}
+  .interruptor.on::after{left:29px;}
+  #toast{
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%);
+    background:var(--texto); color:#fff; padding:10px 18px; border-radius:999px;
+    font-size:14px; z-index:99; box-shadow:var(--sombra); max-width:90vw; text-align:center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="telaLogin">
+  <div class="login-card">
+    <div class="flor">🌿</div>
+    <h1>Tatiana Martins</h1>
+    <p class="sub">Terapia Familiar Sistêmica<br>Digite seu código de acesso</p>
+    <form id="formLogin">
+      <input id="inputCodigo" type="text" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters">
+      <div class="erro" id="erroLogin"></div>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+
+    <div id="boxInstalacao" class="hidden" style="margin-top:26px; border-top:1px solid var(--borda); padding-top:16px;">
+      <p class="sub" style="margin-bottom:10px;">Primeira instalação: crie o acesso do administrador</p>
+      <input id="instChave" class="campo-normal" type="password" placeholder="Chave de implantação">
+      <input id="instNome" class="campo-normal" type="text" placeholder="Nome do administrador">
+      <input id="instEmail" class="campo-normal" type="email" placeholder="E-mail (opcional)">
+      <button class="btn verde" id="btnInstalar" type="button">Criar administrador</button>
+      <div class="erro" id="erroInst"></div>
+      <div id="instResultado"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="hidden">
+  <header class="topo">
+    <div class="marca">🌿 Tatiana Martins<small>Terapia Familiar Sistêmica</small></div>
+    <div class="quem"><span id="quemNome"></span><br><button id="btnSair" type="button">sair</button></div>
+  </header>
+
+  <nav class="abas">
+    <button data-aba="inicio" class="ativa" type="button">Início</button>
+    <button data-aba="agenda" type="button">Agenda</button>
+    <button data-aba="clientes" type="button">Clientes</button>
+    <button data-aba="acessos" id="abaAcessos" class="hidden" type="button">Acessos</button>
+  </nav>
+
+  <main>
+    <!-- INÍCIO -->
+    <section id="tela-inicio" class="tela ativa">
+      <div class="cartao">
+        <h2>⚑ Pendências</h2>
+        <div id="listaPendencias"></div>
+      </div>
+      <div class="cartao">
+        <h2>🌸 Atendidos nesta semana</h2>
+        <div id="listaSemana"></div>
+      </div>
+      <div class="cartao">
+        <h2>📊 Resumo do mês</h2>
+        <div class="resumo-mes">
+          <div class="bloco recebido"><div class="num" id="resRecebido">—</div><div class="rot">recebido</div></div>
+          <div class="bloco pendente"><div class="num" id="resPendente">—</div><div class="rot">pendente</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AGENDA -->
+    <section id="tela-agenda" class="tela">
+      <div class="cartao">
+        <div class="mes-nav">
+          <button id="mesAnt" type="button">‹</button>
+          <div class="mes-nome" id="mesNome"></div>
+          <button id="mesProx" type="button">›</button>
+        </div>
+        <div class="grade-mes" id="gradeMes"></div>
+      </div>
+
+      <div class="frase-bar">
+        <button class="mic" id="btnMic" type="button" title="Falar para agendar">🎤</button>
+        <input id="inputFrase" type="text" placeholder="Ex.: consulta para Maria às nove da manhã no dia primeiro de janeiro">
+        <button class="vai" id="btnFrase" type="button">Agendar</button>
+      </div>
+      <p class="frase-ajuda">Toque no microfone e fale, ou escreva a frase e toque em Agendar. A ficha abre preenchida para você conferir antes de salvar.</p>
+
+      <div class="cartao coluna-dia">
+        <h3 id="tituloDia"></h3>
+        <div id="colunaDia"></div>
+      </div>
+    </section>
+
+    <!-- CLIENTES -->
+    <section id="tela-clientes" class="tela">
+      <div id="listaClientesBox">
+        <input class="busca" id="buscaCliente" type="search" placeholder="Buscar cliente...">
+        <button class="btn" id="btnNovoCliente" type="button" style="margin-bottom:14px;">+ Novo cliente</button>
+        <div id="listaClientes"></div>
+      </div>
+      <div id="detalheClienteBox" class="hidden"></div>
+    </section>
+
+    <!-- ACESSOS (só administrador) -->
+    <section id="tela-acessos" class="tela">
+      <div class="cartao">
+        <h2>Novo acesso</h2>
+        <label>Nome</label>
+        <input id="novoUserNome" type="text" placeholder="Nome da pessoa">
+        <label>Papel</label>
+        <select id="novoUserPapel">
+          <option value="administrador">Administradora — vê tudo</option>
+          <option value="terapeuta">Terapeuta — vê só a própria agenda e clientes</option>
+        </select>
+        <label>E-mail (opcional)</label>
+        <input id="novoUserEmail" type="email" placeholder="email@exemplo.com">
+        <div style="margin-top:14px;"><button class="btn" id="btnCriarUser" type="button">Gerar código de acesso</button></div>
+        <div id="novoUserResultado"></div>
+      </div>
+      <div class="cartao">
+        <h2>Usuários</h2>
+        <div id="listaUsuarios"></div>
+      </div>
+      <div class="cartao">
+        <h2>Moeda dos valores</h2>
+        <label>Moeda usada no CRM</label>
+        <select id="selMoeda">
+          <option value="BRL">Real (R$)</option>
+          <option value="USD">Dólar (US$)</option>
+        </select>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ================= MODAL ================= -->
+<div id="fundoModal" class="fundo-modal hidden">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+/* =====================================================================
+   CRM Tatiana Martins — interface do portal (HtmlService)
+   ===================================================================== */
+var LS_KEY = "portalTerapiaCodigo";
+var state = null;            // retorno de getState()
+var codigoAtual = "";
+var mesVisivel = null;       // Date no dia 1 do mês exibido
+var diaSelecionado = "";     // "AAAA-MM-DD"
+var clienteAbertoId = null;  // cliente aberto na aba Clientes
+
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  setTimeout(function(){ t.classList.add("hidden"); }, 3200);
+}
+function pad(n){ return (n < 10 ? "0" : "") + n; }
+function dataStr(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function hojeLocal(){ return dataStr(new Date()); }
+function fmtData(iso){
+  if(!iso) return "";
+  var p = String(iso).split("-");
+  return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso;
+}
+function fmtDataLonga(iso){
+  var d = new Date(iso + "T12:00:00");
+  var dias = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+  var meses = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  return dias[d.getDay()] + ", " + d.getDate() + " de " + meses[d.getMonth()];
+}
+function fmtMoeda(v){
+  var moeda = state && state.moeda ? state.moeda : "BRL";
+  try {
+    return Number(v || 0).toLocaleString(moeda === "USD" ? "en-US" : "pt-BR",
+      { style:"currency", currency: moeda });
+  } catch(e){
+    return (moeda === "USD" ? "US$ " : "R$ ") + Number(v || 0).toFixed(2);
+  }
+}
+function soDigitos(s){ return String(s || "").replace(/\D/g,""); }
+function linkWhats(telefone){
+  var d = soDigitos(telefone);
+  if(!d) return "";
+  if(d.length === 10 || d.length === 11) d = "55" + d; // Brasil, quando vem sem DDI
+  return "https://wa.me/" + d;
+}
+
+/* ---------- chamada ao servidor ----------
+   Dentro da moldura do Google (Apps Script): google.script.run.
+   Fora da moldura (página hospedada sozinha, onde o microfone funciona):
+   fetch na API JSON do mesmo web app. */
+var API_URL = "https://script.google.com/macros/s/AKfycbzfQ_gVaGoi1wvHpFubc7u594hey-32OSycKTtZ8ds8vkaJjCDL5y6Uy3P7xMAvx2HClg/exec";
+function call(fn){
+  var args = Array.prototype.slice.call(arguments, 1);
+  if(window.google && google.script && google.script.run){
+    return new Promise(function(resolve, reject){
+      var runner = google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function(err){ reject(new Error(err && err.message ? err.message : String(err))); });
+      runner[fn].apply(runner, args);
+    });
+  }
+  var url = API_URL + "?fn=" + encodeURIComponent(fn) + "&args=" + encodeURIComponent(JSON.stringify(args));
+  return fetch(url).then(function(r){ return r.json(); }).then(function(j){
+    if(!j || !j.ok) throw new Error(j && j.error ? j.error : "Falha na chamada ao servidor.");
+    return j.result;
+  });
+}
+function erroPadrao(err){ toast(err.message || "Algo deu errado. Tente de novo."); }
+
+/* =====================================================================
+   LOGIN / INSTALAÇÃO
+   ===================================================================== */
+$("formLogin").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var codigo = $("inputCodigo").value.trim().toUpperCase();
+  $("erroLogin").textContent = "";
+  if(!codigo){ $("erroLogin").textContent = "Digite o código."; return; }
+  call("login", codigo).then(function(res){
+    if(!res.ok){ $("erroLogin").textContent = res.erro || "Código não reconhecido."; return; }
+    codigoAtual = codigo;
+    localStorage.setItem(LS_KEY, codigo);
+    entrar();
+  }).catch(erroPadrao);
+});
+
+$("btnInstalar").addEventListener("click", function(){
+  $("erroInst").textContent = "";
+  var chave = $("instChave").value;
+  var nome = $("instNome").value.trim();
+  if(!nome){ $("erroInst").textContent = "Informe o nome do administrador."; return; }
+  call("criarPrimeiroAdmin", chave, nome, $("instEmail").value.trim()).then(function(res){
+    $("instResultado").innerHTML =
+      '<div class="codigo-gerado">' + esc(res.codigo) + '</div>' +
+      '<p class="sub" style="margin-top:8px;">Guarde este código: é o acesso do administrador. Use-o no campo de login acima.</p>';
+    $("inputCodigo").value = res.codigo;
+    $("boxInstalacao").classList.add("hidden");
+  }).catch(function(err){ $("erroInst").textContent = err.message; });
+});
+
+function entrar(){
+  call("getState", codigoAtual).then(function(st){
+    state = st;
+    $("telaLogin").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("quemNome").textContent = st.usuario.nome + (st.usuario.papel === "administrador" ? " (admin)" : "");
+    if(st.usuario.papel === "administrador") $("abaAcessos").classList.remove("hidden");
+    var hoje = hojeLocal();
+    diaSelecionado = hoje;
+    var p = hoje.split("-");
+    mesVisivel = new Date(Number(p[0]), Number(p[1]) - 1, 1);
+    renderTudo();
+  }).catch(function(err){
+    toast(err.message);
+    sair();
+  });
+}
+
+function sair(){
+  codigoAtual = ""; state = null;
+  localStorage.removeItem(LS_KEY);
+  $("app").classList.add("hidden");
+  $("telaLogin").classList.remove("hidden");
+  $("inputCodigo").value = "";
+}
+$("btnSair").addEventListener("click", sair);
+
+function recarregar(){
+  return call("getState", codigoAtual).then(function(st){
+    state = st; renderTudo();
+  });
+}
+
+/* =====================================================================
+   NAVEGAÇÃO ENTRE ABAS
+   ===================================================================== */
+document.querySelectorAll("nav.abas button").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    document.querySelectorAll("nav.abas button").forEach(function(b){ b.classList.remove("ativa"); });
+    btn.classList.add("ativa");
+    document.querySelectorAll("section.tela").forEach(function(s){ s.classList.remove("ativa"); });
+    $("tela-" + btn.getAttribute("data-aba")).classList.add("ativa");
+    if(btn.getAttribute("data-aba") === "acessos") carregarUsuarios();
+  });
+});
+
+function renderTudo(){
+  renderInicio();
+  renderMes();
+  renderDia();
+  renderClientes();
+  if(state && state.moeda) $("selMoeda").value = state.moeda;
+}
+
+/* =====================================================================
+   INÍCIO — pendências, semana, resumo do mês
+   ===================================================================== */
+function linhaAtendimento(a, comBandeira){
+  return '<div class="linha-pendencia">' +
+    '<div>' + (comBandeira ? '<span class="bandeira">⚑</span> ' : '') +
+      '<strong style="font-weight:400;">' + esc(a.clienteNome) + '</strong><br>' +
+      '<span style="font-size:13px;color:var(--texto-suave);">' + fmtData(a.data) + ' · ' + esc(a.hora) + '</span></div>' +
+    '<div class="valor">' + fmtMoeda(a.valor) + '</div></div>';
+}
+function renderInicio(){
+  var r = state.resumo;
+  $("listaPendencias").innerHTML = r.pendencias.length
+    ? r.pendencias.map(function(a){ return linhaAtendimento(a, true); }).join("")
+    : '<div class="vazio">Nenhuma pendência. Tudo pago por aqui. 🌿</div>';
+  $("listaSemana").innerHTML = r.atendidosSemana.length
+    ? r.atendidosSemana.map(function(a){ return linhaAtendimento(a, false); }).join("")
+    : '<div class="vazio">Nenhum atendimento concluído nesta semana ainda.</div>';
+  $("resRecebido").textContent = fmtMoeda(r.recebidoMes);
+  $("resPendente").textContent = fmtMoeda(r.pendenteMes);
+}
+
+/* =====================================================================
+   AGENDA — grade do mês + coluna de horários do dia
+   ===================================================================== */
+$("mesAnt").addEventListener("click", function(){
+  mesVisivel = new Date(mesVisivel.getFullYear(), mesVisivel.getMonth() - 1, 1); renderMes();
+});
+$("mesProx").addEventListener("click", function(){
+  mesVisivel = new Date(mesVisivel.getFullYear(), mesVisivel.getMonth() + 1, 1); renderMes();
+});
+
+function renderMes(){
+  var meses = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  $("mesNome").textContent = meses[mesVisivel.getMonth()] + " " + mesVisivel.getFullYear();
+  var ano = mesVisivel.getFullYear(), mes = mesVisivel.getMonth();
+  var primeiro = new Date(ano, mes, 1);
+  var inicioGrade = new Date(ano, mes, 1 - ((primeiro.getDay() + 6) % 7)); // volta até a segunda
+  var hoje = hojeLocal();
+  var html = ["seg","ter","qua","qui","sex","sáb","dom"].map(function(d){
+    return '<div class="dow">' + d + '</div>';
+  }).join("");
+  var diasNoMes = new Date(ano, mes + 1, 0).getDate();
+  var totalCelulas = Math.ceil((((primeiro.getDay() + 6) % 7) + diasNoMes) / 7) * 7;
+  for(var i = 0; i < totalCelulas; i++){
+    var d = new Date(inicioGrade.getFullYear(), inicioGrade.getMonth(), inicioGrade.getDate() + i);
+    var ds = dataStr(d);
+    var doDia = state.agendamentos.filter(function(a){ return a.data === ds; });
+    var bolinhas = "";
+    doDia.forEach(function(a){
+      bolinhas += '<span class="' + (a.pago ? "b-verde" : "b-salmao") + '">●</span>';
+    });
+    var classes = "dia" + (d.getMonth() !== mes ? " outro" : "") +
+      (ds === hoje ? " hoje" : "") + (ds === diaSelecionado ? " sel" : "");
+    html += '<div class="' + classes + '" data-dia="' + ds + '">' + d.getDate() +
+      (bolinhas ? '<div class="bolinhas">' + bolinhas + '</div>' : '') + '</div>';
+  }
+  $("gradeMes").innerHTML = html;
+  $("gradeMes").querySelectorAll(".dia").forEach(function(el){
+    el.addEventListener("click", function(){
+      diaSelecionado = el.getAttribute("data-dia");
+      var p = diaSelecionado.split("-");
+      if(Number(p[1]) - 1 !== mesVisivel.getMonth() || Number(p[0]) !== mesVisivel.getFullYear()){
+        mesVisivel = new Date(Number(p[0]), Number(p[1]) - 1, 1);
+      }
+      renderMes(); renderDia();
+    });
+  });
+}
+
+function renderDia(){
+  $("tituloDia").textContent = fmtDataLonga(diaSelecionado);
+  var doDia = state.agendamentos
+    .filter(function(a){ return a.data === diaSelecionado; })
+    .sort(function(a,b){ return a.hora.localeCompare(b.hora); });
+  var html = "";
+  for(var h = 7; h <= 21; h++){
+    var hh = pad(h) + ":00";
+    var nesseHorario = doDia.filter(function(a){ return a.hora.substring(0,2) === pad(h); });
+    if(!nesseHorario.length){
+      html += '<div class="slot livre" data-livre="' + hh + '"><span class="hora">' + hh + '</span><span>+ livre</span></div>';
+    } else {
+      nesseHorario.forEach(function(a){
+        html += '<div class="slot' + (a.pago ? " pago" : "") + '" data-ag="' + esc(a.id) + '">' +
+          '<span class="hora">' + esc(a.hora) + '</span>' +
+          '<span class="quem"><span class="nome">' + esc(a.clienteNome) + '</span><br>' +
+          '<span class="det">' + esc(a.duracaoMin) + ' min · ' + fmtMoeda(a.valor) +
+          (a.pago ? ' · pago' : ' · pendente') + '</span></span>' +
+          (a.pago ? '<span class="check">✓</span>' : '') + '</div>';
+      });
+    }
+  }
+  $("colunaDia").innerHTML = html;
+  $("colunaDia").querySelectorAll("[data-livre]").forEach(function(el){
+    el.addEventListener("click", function(){
+      abrirFichaAgendamento({ data: diaSelecionado, hora: el.getAttribute("data-livre") });
+    });
+  });
+  $("colunaDia").querySelectorAll("[data-ag]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var a = state.agendamentos.find(function(x){ return x.id === el.getAttribute("data-ag"); });
+      if(a) abrirDetalheAgendamento(a);
+    });
+  });
+}
+</script>
+
+<script>
+/* =====================================================================
+   MODAIS — ficha de agendamento e detalhes do atendimento
+   ===================================================================== */
+function abrirModal(html){
+  $("modalBox").innerHTML = html;
+  $("fundoModal").classList.remove("hidden");
+}
+function fecharModal(){ $("fundoModal").classList.add("hidden"); $("modalBox").innerHTML = ""; }
+$("fundoModal").addEventListener("click", function(ev){
+  if(ev.target === $("fundoModal")) fecharModal();
+});
+
+function opcoesTerapeuta(selecionado){
+  // Para o administrador, a lista de usuários é carregada na aba Acessos;
+  // aqui usamos os códigos já presentes nos registros + o próprio usuário.
+  var mapa = {};
+  mapa[state.usuario.codigo] = state.usuario.nome + " (você)";
+  state.clientes.forEach(function(c){ if(c.terapeutaCodigo) mapa[c.terapeutaCodigo] = c.terapeutaCodigo; });
+  state.agendamentos.forEach(function(a){ if(a.terapeutaCodigo) mapa[a.terapeutaCodigo] = mapa[a.terapeutaCodigo] || a.terapeutaCodigo; });
+  return Object.keys(mapa).map(function(cod){
+    return '<option value="' + esc(cod) + '"' + (cod === selecionado ? " selected" : "") + '>' + esc(mapa[cod]) + '</option>';
+  }).join("");
+}
+
+function abrirFichaAgendamento(pre){
+  pre = pre || {};
+  var ehAdmin = state.usuario.papel === "administrador";
+  var listaClientes = state.clientes.map(function(c){
+    return '<option value="' + esc(c.nome) + '">';
+  }).join("");
+  abrirModal(
+    '<button class="fechar" onclick="fecharModal()">×</button>' +
+    '<h2>' + (pre.id ? "Editar atendimento" : "Novo atendimento") + '</h2>' +
+    '<label>Cliente (digite para buscar ou escreva um nome novo)</label>' +
+    '<input id="agNome" list="listaClientes" type="text" value="' + esc(pre.clienteNome || "") + '" placeholder="Nome do cliente">' +
+    '<datalist id="listaClientes">' + listaClientes + '</datalist>' +
+    '<label>Telefone / WhatsApp</label>' +
+    '<input id="agTelefone" type="tel" value="' + esc(pre.telefone || "") + '" placeholder="(00) 00000-0000">' +
+    '<div class="duas-col"><div><label>Data</label>' +
+    '<input id="agData" type="date" value="' + esc(pre.data || diaSelecionado) + '"></div>' +
+    '<div><label>Hora</label>' +
+    '<input id="agHora" type="time" value="' + esc(pre.hora || "09:00") + '"></div></div>' +
+    '<div class="duas-col"><div><label>Duração (min)</label>' +
+    '<select id="agDuracao">' +
+      [30,40,50,60,90].map(function(m){
+        return '<option value="' + m + '"' + (Number(pre.duracaoMin || 50) === m ? " selected" : "") + '>' + m + ' min</option>';
+      }).join("") +
+    '</select></div>' +
+    '<div><label>Valor</label>' +
+    '<input id="agValor" type="number" min="0" step="0.01" value="' + (pre.valor != null ? pre.valor : "") + '" placeholder="0,00"></div></div>' +
+    (ehAdmin
+      ? '<label>Terapeuta</label><select id="agTerapeuta">' + opcoesTerapeuta(pre.terapeutaCodigo || state.usuario.codigo) + '</select>'
+      : '<input type="hidden" id="agTerapeuta" value="' + esc(state.usuario.codigo) + '">') +
+    '<label>Observações</label>' +
+    '<textarea id="agObs" rows="2">' + esc(pre.observacoes || "") + '</textarea>' +
+    '<div class="acoes-linha"><button class="btn" id="agSalvar" type="button">Salvar</button></div>'
+  );
+
+  // Ao escolher um cliente já cadastrado, preenche telefone e id.
+  var clienteId = pre.clienteId || "";
+  $("agNome").addEventListener("change", function(){
+    var c = state.clientes.find(function(x){
+      return x.nome.toLowerCase() === $("agNome").value.trim().toLowerCase();
+    });
+    if(c){ clienteId = c.id; if(!$("agTelefone").value) $("agTelefone").value = c.telefone || ""; }
+    else clienteId = "";
+  });
+
+  $("agSalvar").addEventListener("click", function(){
+    var dados = {
+      id: pre.id || "",
+      clienteId: clienteId,
+      clienteNome: $("agNome").value.trim(),
+      telefone: $("agTelefone").value.trim(),
+      data: $("agData").value,
+      hora: $("agHora").value,
+      duracaoMin: Number($("agDuracao").value),
+      valor: parseFloat($("agValor").value) || 0,
+      terapeutaCodigo: $("agTerapeuta").value,
+      observacoes: $("agObs").value.trim(),
+      pago: pre.pago || false
+    };
+    if(!dados.clienteNome){ toast("Informe o nome do cliente."); return; }
+    if(!dados.data || !dados.hora){ toast("Informe a data e a hora."); return; }
+    var btn = $("agSalvar"); btn.disabled = true; btn.textContent = "Salvando...";
+    call("saveAppointment", codigoAtual, dados).then(function(){
+      fecharModal(); toast("Atendimento salvo. 🌿");
+      diaSelecionado = dados.data;
+      var p = dados.data.split("-");
+      mesVisivel = new Date(Number(p[0]), Number(p[1]) - 1, 1);
+      return recarregar();
+    }).catch(function(err){ btn.disabled = false; btn.textContent = "Salvar"; erroPadrao(err); });
+  });
+}
+
+function abrirDetalheAgendamento(a){
+  abrirModal(
+    '<button class="fechar" onclick="fecharModal()">×</button>' +
+    '<h2>' + esc(a.clienteNome) + '</h2>' +
+    '<p style="color:var(--texto-suave); font-size:14px; margin:4px 0;">' +
+      fmtDataLonga(a.data) + ' · ' + esc(a.hora) + ' · ' + esc(a.duracaoMin) + ' min</p>' +
+    (a.telefone ? '<p style="font-size:14px;">📞 ' + esc(a.telefone) + '</p>' : '') +
+    '<p style="font-size:15px;">Valor: <strong style="font-weight:400;">' + fmtMoeda(a.valor) + '</strong></p>' +
+    (a.observacoes ? '<p style="font-size:14px;">' + esc(a.observacoes) + '</p>' : '') +
+    '<div class="chave-pago' + (a.pago ? " pago" : "") + '">' +
+      '<span>' + (a.pago ? 'Pago ✓' : 'Pendente') + '</span>' +
+      '<button class="interruptor' + (a.pago ? " on" : "") + '" id="chavePago" type="button" aria-label="Alternar pago"></button>' +
+    '</div>' +
+    '<div class="acoes-linha">' +
+      '<button class="btn contorno" id="detEditar" type="button">Editar</button>' +
+      '<button class="btn perigo" id="detExcluir" type="button">Excluir</button>' +
+    '</div>'
+  );
+  $("chavePago").addEventListener("click", function(){
+    call("setPaid", codigoAtual, a.id, !a.pago).then(function(){
+      toast(!a.pago ? "Marcado como pago. ✓" : "Voltou para pendente.");
+      fecharModal(); return recarregar();
+    }).catch(erroPadrao);
+  });
+  $("detEditar").addEventListener("click", function(){ abrirFichaAgendamento(a); });
+  $("detExcluir").addEventListener("click", function(){
+    if(!confirm("Excluir este atendimento?")) return;
+    call("deleteAppointment", codigoAtual, a.id).then(function(){
+      fecharModal(); toast("Atendimento excluído.");
+      return recarregar();
+    }).catch(erroPadrao);
+  });
+}
+</script>
+
+<script>
+/* =====================================================================
+   CLIENTES + PRONTUÁRIO
+   ===================================================================== */
+$("buscaCliente").addEventListener("input", renderClientes);
+$("btnNovoCliente").addEventListener("click", function(){ abrirFichaCliente(null); });
+
+function renderClientes(){
+  if(!state) return;
+  if(clienteAbertoId){
+    var c0 = state.clientes.find(function(x){ return x.id === clienteAbertoId; });
+    if(c0){ renderDetalheCliente(c0); return; }
+    clienteAbertoId = null;
+  }
+  $("listaClientesBox").classList.remove("hidden");
+  $("detalheClienteBox").classList.add("hidden");
+  var termo = ($("buscaCliente").value || "").toLowerCase();
+  var lista = state.clientes
+    .filter(function(c){ return !termo || c.nome.toLowerCase().indexOf(termo) >= 0; })
+    .sort(function(a,b){ return a.nome.localeCompare(b.nome); });
+  $("listaClientes").innerHTML = lista.length ? lista.map(function(c){
+    return '<div class="cliente-item" data-cliente="' + esc(c.id) + '">' +
+      '<div><span class="nome">' + esc(c.nome) + '</span><br>' +
+      '<span class="tel">' + esc(c.telefone || "") + '</span></div><span>›</span></div>';
+  }).join("") : '<div class="vazio">Nenhum cliente por aqui ainda.</div>';
+  $("listaClientes").querySelectorAll("[data-cliente]").forEach(function(el){
+    el.addEventListener("click", function(){
+      clienteAbertoId = el.getAttribute("data-cliente");
+      renderClientes();
+    });
+  });
+}
+
+function renderDetalheCliente(c){
+  $("listaClientesBox").classList.add("hidden");
+  var box = $("detalheClienteBox");
+  box.classList.remove("hidden");
+  var notas = state.prontuarios.filter(function(p){ return p.clienteId === c.id; });
+  var whats = linkWhats(c.telefone);
+  box.innerHTML =
+    '<button class="btn contorno pequeno" id="cliVoltar" type="button">‹ Voltar</button>' +
+    '<div class="cartao" style="margin-top:12px;">' +
+      '<h2>' + esc(c.nome) + '</h2>' +
+      (c.telefone ? '<p style="font-size:14px;">📞 ' + esc(c.telefone) + '</p>' : '') +
+      (c.email ? '<p style="font-size:14px;">✉️ ' + esc(c.email) + '</p>' : '') +
+      (c.observacoes ? '<p style="font-size:14px;">' + esc(c.observacoes) + '</p>' : '') +
+      '<div class="acoes-linha">' +
+        (whats ? '<button class="btn whats" id="cliWhats" type="button">WhatsApp</button>' : '') +
+        '<button class="btn contorno" id="cliEditar" type="button">Editar cadastro</button>' +
+        '<button class="btn" id="cliAgendar" type="button">Agendar</button>' +
+        '<button class="btn perigo" id="cliExcluir" type="button">Excluir</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="cartao"><h2>Prontuário</h2>' +
+      '<textarea id="novaNota" rows="3" placeholder="Anotação da sessão / evolução..."></textarea>' +
+      '<div class="acoes-linha"><button class="btn verde" id="btnNota" type="button">Adicionar anotação</button></div>' +
+      '<div style="margin-top:14px;">' +
+      (notas.length ? notas.map(function(n){
+        return '<div class="nota"><div class="quando">' + fmtData(n.data) + '</div>' + esc(n.texto) + '</div>';
+      }).join("") : '<div class="vazio">Nenhuma anotação ainda.</div>') +
+      '</div>' +
+    '</div>';
+  $("cliVoltar").addEventListener("click", function(){ clienteAbertoId = null; renderClientes(); });
+  if(whats) $("cliWhats").addEventListener("click", function(){ window.open(whats, "_blank"); });
+  $("cliEditar").addEventListener("click", function(){ abrirFichaCliente(c); });
+  $("cliAgendar").addEventListener("click", function(){
+    abrirFichaAgendamento({ clienteId: c.id, clienteNome: c.nome, telefone: c.telefone, data: diaSelecionado, hora: "09:00" });
+  });
+  $("cliExcluir").addEventListener("click", function(){
+    if(!confirm("Excluir o cadastro de " + c.nome + "? (O histórico fica guardado na planilha.)")) return;
+    call("deleteClient", codigoAtual, c.id).then(function(){
+      clienteAbertoId = null; toast("Cliente excluído.");
+      return recarregar();
+    }).catch(erroPadrao);
+  });
+  $("btnNota").addEventListener("click", function(){
+    var texto = $("novaNota").value.trim();
+    if(!texto){ toast("Escreva a anotação primeiro."); return; }
+    call("addNote", codigoAtual, c.id, texto).then(function(){
+      toast("Anotação salva no prontuário. 🌿");
+      return recarregar();
+    }).catch(erroPadrao);
+  });
+}
+
+function abrirFichaCliente(c){
+  abrirModal(
+    '<button class="fechar" onclick="fecharModal()">×</button>' +
+    '<h2>' + (c ? "Editar cliente" : "Novo cliente") + '</h2>' +
+    '<label>Nome</label><input id="fcNome" type="text" value="' + esc(c ? c.nome : "") + '">' +
+    '<label>Telefone / WhatsApp</label><input id="fcTelefone" type="tel" value="' + esc(c ? c.telefone : "") + '">' +
+    '<label>E-mail</label><input id="fcEmail" type="email" value="' + esc(c ? c.email : "") + '">' +
+    '<label>Observações</label><textarea id="fcObs" rows="3">' + esc(c ? c.observacoes : "") + '</textarea>' +
+    '<div class="acoes-linha"><button class="btn" id="fcSalvar" type="button">Salvar</button></div>'
+  );
+  $("fcSalvar").addEventListener("click", function(){
+    var dados = {
+      id: c ? c.id : "",
+      nome: $("fcNome").value.trim(),
+      telefone: $("fcTelefone").value.trim(),
+      email: $("fcEmail").value.trim(),
+      observacoes: $("fcObs").value.trim(),
+      terapeutaCodigo: c ? c.terapeutaCodigo : state.usuario.codigo
+    };
+    if(!dados.nome){ toast("Informe o nome."); return; }
+    call("saveClient", codigoAtual, dados).then(function(res){
+      fecharModal(); toast("Cliente salvo. 🌿");
+      if(!c && res.id) clienteAbertoId = res.id;
+      return recarregar();
+    }).catch(erroPadrao);
+  });
+}
+
+/* =====================================================================
+   ACESSOS (só administrador)
+   ===================================================================== */
+function carregarUsuarios(){
+  if(!state || state.usuario.papel !== "administrador") return;
+  call("listUsers", codigoAtual).then(function(users){
+    $("listaUsuarios").innerHTML = users.map(function(u){
+      var inativo = String(u.ativo).toUpperCase() !== "SIM";
+      return '<div class="usuario-item' + (inativo ? " inativo" : "") + '">' +
+        '<div><strong style="font-weight:400;">' + esc(u.nome) + '</strong> ' +
+        '<span class="tag' + (u.papel === "administrador" ? "" : " verde") + '">' +
+          (u.papel === "administrador" ? "administradora" : "terapeuta") + '</span><br>' +
+        '<span class="cod">código: ' + esc(u.codigo) + '</span></div>' +
+        '<div style="display:flex; gap:6px;">' +
+          '<button class="btn contorno pequeno" data-reg="' + esc(u.codigo) + '" type="button">Novo código</button>' +
+          '<button class="btn ' + (inativo ? "verde" : "perigo") + ' pequeno" data-ativ="' + esc(u.codigo) + '" data-estado="' + (inativo ? "1" : "0") + '" type="button">' +
+            (inativo ? "Reativar" : "Desativar") + '</button>' +
+        '</div></div>';
+    }).join("") || '<div class="vazio">Nenhum usuário.</div>';
+    $("listaUsuarios").querySelectorAll("[data-reg]").forEach(function(b){
+      b.addEventListener("click", function(){
+        if(!confirm("Gerar um novo código? O código antigo para de funcionar.")) return;
+        call("regenerateCode", codigoAtual, b.getAttribute("data-reg")).then(function(res){
+          toast("Novo código: " + res.codigo);
+          carregarUsuarios();
+        }).catch(erroPadrao);
+      });
+    });
+    $("listaUsuarios").querySelectorAll("[data-ativ]").forEach(function(b){
+      b.addEventListener("click", function(){
+        call("setUserActive", codigoAtual, b.getAttribute("data-ativ"), b.getAttribute("data-estado") === "1")
+          .then(function(){ carregarUsuarios(); }).catch(erroPadrao);
+      });
+    });
+  }).catch(erroPadrao);
+}
+
+$("btnCriarUser").addEventListener("click", function(){
+  var nome = $("novoUserNome").value.trim();
+  if(!nome){ toast("Informe o nome."); return; }
+  call("createUser", codigoAtual, {
+    nome: nome, papel: $("novoUserPapel").value, email: $("novoUserEmail").value.trim()
+  }).then(function(res){
+    $("novoUserResultado").innerHTML =
+      '<div class="codigo-gerado">' + esc(res.usuario.codigo) + '</div>' +
+      '<p style="font-size:13px; color:var(--texto-suave); margin-top:8px;">Envie este código para ' +
+      esc(res.usuario.nome) + ' junto com o link do portal. Guarde bem: ele é a senha de acesso.</p>';
+    $("novoUserNome").value = ""; $("novoUserEmail").value = "";
+    carregarUsuarios();
+  }).catch(erroPadrao);
+});
+
+$("selMoeda").addEventListener("change", function(){
+  call("setMoeda", codigoAtual, $("selMoeda").value).then(function(){
+    toast("Moeda atualizada.");
+    return recarregar();
+  }).catch(erroPadrao);
+});
+</script>
+
+<script>
+/* =====================================================================
+   AGENDAMENTO POR FRASE / VOZ — parser em português
+   Interpreta a frase e abre a ficha PRÉ-PREENCHIDA (nunca salva direto).
+   ===================================================================== */
+function semAcento(s){
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+var NUM_PALAVRA = {
+  "um":1,"uma":1,"dois":2,"duas":2,"tres":3,"quatro":4,"cinco":5,"seis":6,"sete":7,
+  "oito":8,"nove":9,"dez":10,"onze":11,"doze":12,"treze":13,"quatorze":14,"quinze":15,
+  "dezesseis":16,"dezessete":17,"dezoito":18,"dezenove":19,"vinte":20,
+  "vinte e um":21,"vinte e dois":22,"vinte e tres":23,"vinte e quatro":24,"vinte e cinco":25,
+  "vinte e seis":26,"vinte e sete":27,"vinte e oito":28,"vinte e nove":29,
+  "trinta":30,"trinta e um":31,"primeiro":1
+};
+var MESES = { "janeiro":0,"fevereiro":1,"marco":2,"abril":3,"maio":4,"junho":5,
+  "julho":6,"agosto":7,"setembro":8,"outubro":9,"novembro":10,"dezembro":11 };
+var DIAS_SEMANA = { "domingo":0,"segunda":1,"terca":2,"quarta":3,"quinta":4,"sexta":5,"sabado":6 };
+
+function numeroPalavra(trecho){
+  trecho = trecho.trim();
+  if(/^\d+$/.test(trecho)) return parseInt(trecho, 10);
+  if(NUM_PALAVRA.hasOwnProperty(trecho)) return NUM_PALAVRA[trecho];
+  return null;
+}
+
+function parseFrase(fraseOriginal){
+  var f = " " + semAcento(fraseOriginal) + " ";
+  var agora = new Date();
+  var data = null, hora = null, nome = "";
+
+  /* ----- hora ----- */
+  var mMeia = / e meia\b/.test(f);
+  if(/ meio[- ]dia/.test(f)) hora = "12:00";
+  else if(/ meia[- ]noite/.test(f)) hora = "00:00";
+  if(!hora){
+    var mNum = f.match(/(\d{1,2})[:h](\d{2})?\b/);
+    if(mNum){
+      hora = pad(parseInt(mNum[1],10)) + ":" + (mNum[2] ? mNum[2] : "00");
+    } else {
+      var mPal = f.match(/(?:\bas\b|\ba\b)\s+([a-z]+(?:\s+e\s+[a-z]+)?)\s*(da manha|da tarde|da noite)?/);
+      if(mPal){
+        var base = mPal[1].replace(/\s+e\s+meia$/, "");
+        var n = numeroPalavra(base);
+        if(n != null && n >= 1 && n <= 12){
+          var periodo = mPal[2] || "";
+          var h = n;
+          if((periodo === "da tarde" || periodo === "da noite") && h < 12) h += 12;
+          if(periodo === "da manha" && h === 12) h = 0;
+          hora = pad(h) + ":" + (mMeia ? "30" : "00");
+        }
+      }
+    }
+  }
+
+  /* ----- data ----- */
+  if(/\bamanha\b/.test(f)){
+    data = dataStr(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1));
+  } else if(/\bhoje\b/.test(f)){
+    data = dataStr(agora);
+  }
+  if(!data){
+    var mDM = f.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+    if(mDM){
+      var anoDM = mDM[3] ? (mDM[3].length === 2 ? 2000 + Number(mDM[3]) : Number(mDM[3])) : agora.getFullYear();
+      data = anoDM + "-" + pad(Number(mDM[2])) + "-" + pad(Number(mDM[1]));
+    }
+  }
+  if(!data){
+    // "dia primeiro de janeiro", "dia 5 de janeiro", "1 de janeiro"
+    var mMes = f.match(/(?:dia\s+)?(\d{1,2}|primeiro|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte(?:\s+e\s+[a-z]+)?|trinta(?:\s+e\s+um)?)\s+(?:de\s+)?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/);
+    if(mMes){
+      var diaN = numeroPalavra(mMes[1]);
+      if(diaN){
+        var mesN = MESES[mMes[2]];
+        var anoC = agora.getFullYear();
+        var cand = new Date(anoC, mesN, diaN);
+        if(cand < new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())) anoC++;
+        data = anoC + "-" + pad(mesN + 1) + "-" + pad(diaN);
+      }
+    }
+  }
+  if(!data){
+    // "dia 15" (sem mês) ou dia da semana ("na sexta", "segunda-feira")
+    var mDia = f.match(/\bdia\s+(\d{1,2})\b/);
+    if(mDia){
+      var dd = Number(mDia[1]);
+      var candD = new Date(agora.getFullYear(), agora.getMonth(), dd);
+      if(candD < new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()))
+        candD = new Date(agora.getFullYear(), agora.getMonth() + 1, dd);
+      data = dataStr(candD);
+    } else {
+      var mSem = f.match(/\b(domingo|segunda|terca|quarta|quinta|sexta|sabado)\b/);
+      if(mSem){
+        var alvo = DIAS_SEMANA[mSem[1]];
+        var delta = (alvo - agora.getDay() + 7) % 7;
+        data = dataStr(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + delta));
+      }
+    }
+  }
+
+  /* ----- nome do cliente ----- */
+  var mNome = fraseOriginal.match(/(?:para|pra|com)\s+(.+?)(?:\s+(?:às|as|a)\s+|\s+dia\s+|\s+hoje\b|\s+amanhã\b|\s+na\s+|\s+no\s+dia\s+|$)/i);
+  if(mNome){
+    nome = mNome[1].trim().replace(/\s+/g, " ");
+    nome = nome.split(" ").map(function(p){
+      return p ? p.charAt(0).toUpperCase() + p.slice(1) : p;
+    }).join(" ");
+  }
+
+  return { nome: nome, data: data || dataStr(agora), hora: hora || "09:00" };
+}
+
+function interpretarFrase(){
+  var frase = $("inputFrase").value.trim();
+  if(!frase){ toast("Escreva ou fale a frase do agendamento."); return; }
+  var p = parseFrase(frase);
+  var existente = p.nome ? state.clientes.find(function(c){
+    return c.nome.toLowerCase() === p.nome.toLowerCase();
+  }) : null;
+  abrirFichaAgendamento({
+    clienteId: existente ? existente.id : "",
+    clienteNome: p.nome,
+    telefone: existente ? existente.telefone : "",
+    data: p.data,
+    hora: p.hora
+  });
+}
+$("btnFrase").addEventListener("click", interpretarFrase);
+$("inputFrase").addEventListener("keydown", function(ev){
+  if(ev.key === "Enter"){ ev.preventDefault(); interpretarFrase(); }
+});
+
+/* ---------- microfone (SpeechRecognition em pt-BR, quando disponível) ---------- */
+(function(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var btn = $("btnMic");
+  var campo = $("inputFrase");
+  // Dica permanente embaixo do campo: o ditado do TECLADO funciona em qualquer
+  // aparelho/navegador (é o sistema que ouve, não a página) — é o caminho
+  // garantido quando o microfone da página é bloqueado.
+  var ajuda = document.querySelector(".frase-ajuda");
+  if(ajuda){
+    ajuda.textContent = "Toque no microfone e fale, ou escreva a frase e toque em Agendar. A ficha abre preenchida para você conferir antes de salvar. Se o microfone da página não responder, toque no campo e fale pelo microfone do TECLADO: no iPhone ele fica ao lado da barra de espaço; no Mac, aperte a tecla do microfone (ou Fn duas vezes).";
+  }
+  function ditado(){
+    campo.focus();
+    toast("Toque no campo e fale pelo microfone do teclado (dica embaixo do campo).");
+  }
+  if(!SR){
+    // Sem reconhecimento de voz neste navegador: o botão leva ao campo (ditado do teclado).
+    btn.addEventListener("click", ditado);
+    return;
+  }
+  var rec = null, ouvindo = false;
+  function parar(){ ouvindo = false; btn.classList.remove("ouvindo"); }
+  btn.addEventListener("click", function(){
+    if(ouvindo && rec){ try{ rec.stop(); }catch(e){} parar(); return; }
+    rec = new SR();
+    rec.lang = "pt-BR";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onstart = function(){
+      ouvindo = true; btn.classList.add("ouvindo");
+      toast("Ouvindo… fale a consulta (ex.: consulta para Maria amanhã às nove).");
+    };
+    rec.onresult = function(ev){
+      var texto = "";
+      for(var i = 0; i < ev.results.length; i++){ texto += ev.results[i][0].transcript; }
+      campo.value = texto;
+      if(ev.results[ev.results.length - 1].isFinal){ interpretarFrase(); }
+    };
+    rec.onerror = function(ev){
+      parar();
+      var erro = ev && ev.error ? String(ev.error) : "";
+      if(erro === "not-allowed" || erro === "service-not-allowed"){
+        toast("O navegador bloqueou o microfone desta página. Use o microfone do teclado (dica embaixo do campo).");
+      } else if(erro === "audio-capture"){
+        toast("Nenhum microfone encontrado neste aparelho. Use o microfone do teclado (dica embaixo do campo).");
+      } else if(erro === "no-speech"){
+        toast("Não ouvi nada. Toque no microfone e fale de novo, ou use o do teclado.");
+      } else if(erro === "network"){
+        toast("A voz desta página precisa de internet. Confira a conexão, ou use o microfone do teclado.");
+      } else if(erro !== "aborted"){
+        toast("O microfone não respondeu aqui. Use o microfone do teclado (dica embaixo do campo).");
+      }
+      campo.focus();
+    };
+    rec.onend = function(){ parar(); };
+    try { rec.start(); }
+    catch(e){ parar(); ditado(); }
+  });
+})();
+
+/* =====================================================================
+   INICIALIZAÇÃO
+   ===================================================================== */
+(function init(){
+  call("temUsuarios").then(function(tem){
+    if(!tem) $("boxInstalacao").classList.remove("hidden");
+  }).catch(function(){ /* se falhar, o login segue normalmente */ });
+
+  var salvo = localStorage.getItem(LS_KEY);
+  if(salvo){
+    codigoAtual = salvo.trim().toUpperCase();
+    call("login", codigoAtual).then(function(res){
+      if(res.ok) entrar();
+      else { localStorage.removeItem(LS_KEY); codigoAtual = ""; }
+    }).catch(function(){ /* fica na tela de login */ });
+  }
+})();
+</script>
+</body>
+</html>
