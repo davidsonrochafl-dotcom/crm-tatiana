@@ -941,28 +941,50 @@ function numeroPalavra(trecho){
 function parseFrase(fraseOriginal){
   var f = " " + semAcento(fraseOriginal) + " ";
   var agora = new Date();
-  var data = null, hora = null, nome = "";
+  var hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  var data = null, hora = null;
+  var trechosFora = []; // trechos de data/hora, apagados antes de extrair o nome
 
   /* ----- hora ----- */
   var mMeia = / e meia\b/.test(f);
-  if(/ meio[- ]dia/.test(f)) hora = "12:00";
-  else if(/ meia[- ]noite/.test(f)) hora = "00:00";
+  if(/ meio[- ]dia/.test(f)){ hora = "12:00"; }
+  else if(/ meia[- ]noite/.test(f)){ hora = "00:00"; }
   if(!hora){
-    var mNum = f.match(/(\d{1,2})[:h](\d{2})?\b/);
+    var mColon = f.match(/(\d{1,2}):(\d{2})\b/);
+    var mH = f.match(/(\d{1,2})\s*h(?:oras?)?(?:\s*(\d{2})\b)?/);
+    var mAsNum = f.match(/\bas\s+(\d{1,2})\b/);
+    var mNum = mColon || mH || mAsNum;
     if(mNum){
-      hora = pad(parseInt(mNum[1],10)) + ":" + (mNum[2] ? mNum[2] : "00");
-    } else {
-      var mPal = f.match(/(?:\bas\b|\ba\b)\s+([a-z]+(?:\s+e\s+[a-z]+)?)\s*(da manha|da tarde|da noite)?/);
-      if(mPal){
-        var base = mPal[1].replace(/\s+e\s+meia$/, "");
-        var n = numeroPalavra(base);
-        if(n != null && n >= 1 && n <= 12){
-          var periodo = mPal[2] || "";
-          var h = n;
-          if((periodo === "da tarde" || periodo === "da noite") && h < 12) h += 12;
-          if(periodo === "da manha" && h === 12) h = 0;
-          hora = pad(h) + ":" + (mMeia ? "30" : "00");
-        }
+      var hh = parseInt(mNum[1], 10);
+      var mm = 0;
+      if(mColon) mm = parseInt(mColon[2], 10);
+      else if(mH && mH[2]) mm = parseInt(mH[2], 10);
+      else if(mMeia) mm = 30;
+      if(hh >= 0 && hh <= 23){
+        var ini = f.indexOf(mNum[0]);
+        var depois = f.slice(ini, ini + mNum[0].length + 22);
+        if(hh >= 1 && hh <= 12 && /(da tarde|da noite)\b/.test(depois) && !/(da manha)\b/.test(depois)) hh += 12;
+        if(hh === 12 && /(da manha)\b/.test(depois)) hh = 0;
+        hora = pad(hh) + ":" + pad(mm);
+        trechosFora.push(mNum[0]);
+      }
+    }
+  }
+  if(!hora){
+    // hora por extenso depois de "as": tenta cada ocorrência até uma ser número válido
+    var reAs = /\bas\s+([a-z]+(?:\s+e\s+[a-z]+)?)\s*(da manha|da tarde|da noite)?/g;
+    var mPal;
+    while((mPal = reAs.exec(f)) !== null){
+      var base = mPal[1].replace(/\s+e\s+meia$/, "");
+      var n = numeroPalavra(base);
+      if(n != null && n >= 1 && n <= 12){
+        var periodo = mPal[2] || "";
+        var h2 = n;
+        if((periodo === "da tarde" || periodo === "da noite") && h2 < 12) h2 += 12;
+        if(periodo === "da manha" && h2 === 12) h2 = 0;
+        hora = pad(h2) + ":" + ((mMeia || / e meia$/.test(mPal[1])) ? "30" : "00");
+        trechosFora.push(mPal[0]);
+        break;
       }
     }
   }
@@ -970,18 +992,20 @@ function parseFrase(fraseOriginal){
   /* ----- data ----- */
   if(/\bamanha\b/.test(f)){
     data = dataStr(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1));
+    trechosFora.push("amanha");
   } else if(/\bhoje\b/.test(f)){
-    data = dataStr(agora);
+    data = dataStr(hoje);
+    trechosFora.push("hoje");
   }
   if(!data){
     var mDM = f.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
     if(mDM){
       var anoDM = mDM[3] ? (mDM[3].length === 2 ? 2000 + Number(mDM[3]) : Number(mDM[3])) : agora.getFullYear();
       data = anoDM + "-" + pad(Number(mDM[2])) + "-" + pad(Number(mDM[1]));
+      trechosFora.push(mDM[0]);
     }
   }
   if(!data){
-    // "dia primeiro de janeiro", "dia 5 de janeiro", "1 de janeiro"
     var mMes = f.match(/(?:dia\s+)?(\d{1,2}|primeiro|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte(?:\s+e\s+[a-z]+)?|trinta(?:\s+e\s+um)?)\s+(?:de\s+)?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/);
     if(mMes){
       var diaN = numeroPalavra(mMes[1]);
@@ -989,38 +1013,46 @@ function parseFrase(fraseOriginal){
         var mesN = MESES[mMes[2]];
         var anoC = agora.getFullYear();
         var cand = new Date(anoC, mesN, diaN);
-        if(cand < new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())) anoC++;
+        if(cand < hoje) anoC++;
         data = anoC + "-" + pad(mesN + 1) + "-" + pad(diaN);
+        trechosFora.push(mMes[0]);
       }
     }
   }
   if(!data){
-    // "dia 15" (sem mês) ou dia da semana ("na sexta", "segunda-feira")
-    var mDia = f.match(/\bdia\s+(\d{1,2})\b/);
+    var mDia = f.match(/\bdia\s+(\d{1,2}|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte(?:\s+e\s+[a-z]+)?|trinta(?:\s+e\s+um)?|primeiro)\b/);
     if(mDia){
-      var dd = Number(mDia[1]);
-      var candD = new Date(agora.getFullYear(), agora.getMonth(), dd);
-      if(candD < new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()))
-        candD = new Date(agora.getFullYear(), agora.getMonth() + 1, dd);
-      data = dataStr(candD);
+      var dd = numeroPalavra(mDia[1]);
+      if(dd){
+        var candD = new Date(agora.getFullYear(), agora.getMonth(), dd);
+        if(candD < hoje) candD = new Date(agora.getFullYear(), agora.getMonth() + 1, dd);
+        data = dataStr(candD);
+        trechosFora.push(mDia[0]);
+      }
     } else {
       var mSem = f.match(/\b(domingo|segunda|terca|quarta|quinta|sexta|sabado)\b/);
       if(mSem){
         var alvo = DIAS_SEMANA[mSem[1]];
         var delta = (alvo - agora.getDay() + 7) % 7;
         data = dataStr(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + delta));
+        trechosFora.push(mSem[0]);
       }
     }
   }
 
-  /* ----- nome do cliente ----- */
-  var mNome = fraseOriginal.match(/(?:para|pra|com)\s+(.+?)(?:\s+(?:às|as|a)\s+|\s+dia\s+|\s+hoje\b|\s+amanhã\b|\s+na\s+|\s+no\s+dia\s+|$)/i);
-  if(mNome){
-    nome = mNome[1].trim().replace(/\s+/g, " ");
-    nome = nome.split(" ").map(function(p){
-      return p ? p.charAt(0).toUpperCase() + p.slice(1) : p;
-    }).join(" ");
-  }
+  /* ----- nome: o que sobra depois de tirar data, hora e palavras de enchimento ----- */
+  var resto = f;
+  trechosFora.forEach(function(t){ resto = resto.split(t).join(" "); });
+  var ENCHIMENTO = ["consulta","consultas","marcar","agendar","agendamento","quero","nova","novo",
+    "um","uma","uns","umas","o","a","os","as","para","pra","com","da","do","das","dos","de",
+    "cliente","paciente","retorno","sessao","terapia","no","na","nos","nas","em",
+    "hora","horas","h","e","meia","meio","dia","manha","tarde","noite","ao","aos"];
+  var palavras = resto.replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function(p){
+    return p && ENCHIMENTO.indexOf(p) === -1 && !/^\d+$/.test(p);
+  });
+  var nome = palavras.map(function(p){
+    return p.charAt(0).toUpperCase() + p.slice(1);
+  }).join(" ");
 
   return { nome: nome, data: data || dataStr(agora), hora: hora || "09:00" };
 }
@@ -1029,17 +1061,32 @@ function interpretarFrase(){
   var frase = $("inputFrase").value.trim();
   if(!frase){ toast("Escreva ou fale a frase do agendamento."); return; }
   var p = parseFrase(frase);
-  var existente = p.nome ? state.clientes.find(function(c){
-    return c.nome.toLowerCase() === p.nome.toLowerCase();
-  }) : null;
+  var existente = null;
+  if(p.nome){
+    var alvoNome = semAcento(p.nome).toLowerCase();
+    existente = state.clientes.find(function(c){
+      return semAcento(c.nome).toLowerCase() === alvoNome;
+    }) || null;
+    if(!existente){
+      // Sem igualdade exata, aceita cliente cadastrado que contenha todas as
+      // palavras do nome falado (ex.: "Maria Silva" dentro de "Maria da Silva").
+      var toks = alvoNome.split(" ").filter(Boolean);
+      var candidatos = state.clientes.filter(function(c){
+        var ct = semAcento(c.nome).toLowerCase().split(" ").filter(Boolean);
+        return toks.length && toks.every(function(t){ return ct.indexOf(t) !== -1; });
+      });
+      if(candidatos.length === 1) existente = candidatos[0];
+    }
+  }
   abrirFichaAgendamento({
     clienteId: existente ? existente.id : "",
-    clienteNome: p.nome,
+    clienteNome: existente ? existente.nome : p.nome,
     telefone: existente ? existente.telefone : "",
     data: p.data,
     hora: p.hora
   });
 }
+
 $("btnFrase").addEventListener("click", interpretarFrase);
 $("inputFrase").addEventListener("keydown", function(ev){
   if(ev.key === "Enter"){ ev.preventDefault(); interpretarFrase(); }
