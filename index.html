@@ -388,8 +388,10 @@ function fmtMoeda(v){
 }
 function soDigitos(s){ return String(s || "").replace(/\D/g,""); }
 function linkWhats(telefone){
-  var d = soDigitos(telefone);
+  var t = String(telefone || "").trim();
+  var d = soDigitos(t);
   if(!d) return "";
+  if(t.charAt(0) === "+") return "https://wa.me/" + d; // já tem o DDI do país
   if(d.length === 10 || d.length === 11) d = "55" + d; // Brasil, quando vem sem DDI
   return "https://wa.me/" + d;
 }
@@ -609,6 +611,54 @@ function blocoFusoHtml(a){
     (dif ? ' (' + esc(dif) + ')' : '') + '</p>';
 }
 
+/* =====================================================================
+   TELEFONE COM DDI — a setinha escolhe o país; o número gravado já vai
+   com o código (ex.: "+31 6 1234 5678") e o WhatsApp usa o número cheio.
+   ===================================================================== */
+var DDIS = [
+  { cod: "+55",  nome: "Brasil",    bandeira: "🇧🇷", fuso: "America/Sao_Paulo" },
+  { cod: "+1",   nome: "EUA/Canadá", bandeira: "🇺🇸", fuso: "America/New_York" },
+  { cod: "+351", nome: "Portugal",  bandeira: "🇵🇹", fuso: "Europe/Lisbon" },
+  { cod: "+31",  nome: "Holanda",   bandeira: "🇳🇱", fuso: "Europe/Amsterdam" },
+  { cod: "+49",  nome: "Alemanha",  bandeira: "🇩🇪", fuso: "Europe/Berlin" },
+  { cod: "+34",  nome: "Espanha",   bandeira: "🇪🇸", fuso: "Europe/Madrid" },
+  { cod: "+39",  nome: "Itália",    bandeira: "🇮🇹", fuso: "Europe/Rome" },
+  { cod: "+33",  nome: "França",    bandeira: "🇫🇷", fuso: "Europe/Paris" },
+  { cod: "+44",  nome: "Reino Unido", bandeira: "🇬🇧", fuso: "Europe/London" },
+  { cod: "+52",  nome: "México",    bandeira: "🇲🇽", fuso: "America/Mexico_City" },
+  { cod: "+57",  nome: "Colômbia",  bandeira: "🇨🇴", fuso: "America/Bogota" },
+  { cod: "+56",  nome: "Chile",     bandeira: "🇨🇱", fuso: "America/Santiago" },
+  { cod: "+54",  nome: "Argentina", bandeira: "🇦🇷", fuso: "America/Argentina/Buenos_Aires" },
+  { cod: "+61",  nome: "Austrália", bandeira: "🇦🇺", fuso: "Australia/Sydney" },
+  { cod: "+81",  nome: "Japão",     bandeira: "🇯🇵", fuso: "Asia/Tokyo" }
+];
+function opcoesDDI(sel){
+  return DDIS.map(function(d){
+    return '<option value="' + d.cod + '"' + (d.cod === sel ? " selected" : "") + '>' +
+      d.bandeira + " " + d.cod + " " + d.nome + '</option>';
+  }).join("");
+}
+function separarTelefone(tel){
+  tel = String(tel || "").trim();
+  if(tel.charAt(0) !== "+") return { ddi: null, numero: tel };
+  var ordenados = DDIS.slice().sort(function(a, b){ return b.cod.length - a.cod.length; });
+  for(var i = 0; i < ordenados.length; i++){
+    var c = ordenados[i].cod;
+    if(tel.indexOf(c) === 0) return { ddi: c, numero: tel.slice(c.length).trim() };
+  }
+  return { ddi: null, numero: tel };
+}
+function ddiDoFuso(fuso){
+  for(var i = 0; i < DDIS.length; i++) if(DDIS[i].fuso === fuso) return DDIS[i].cod;
+  return "+55";
+}
+function juntarTelefone(ddi, numero){
+  numero = String(numero || "").trim();
+  if(!numero) return "";
+  if(numero.charAt(0) === "+") return numero;
+  return (ddi || "+55") + " " + numero;
+}
+
 function linhaAtendimento(a, comBandeira){
   var v = visaoLocal(a), nota = notaFuso(a);
   return '<div class="linha-pendencia">' +
@@ -771,6 +821,8 @@ function abrirFichaAgendamento(pre){
     if(cliPre && cliPre.fuso) fusoInicial = cliPre.fuso;
   }
   if(!fusoInicial) fusoInicial = "America/Sao_Paulo";
+  var telAgPartes = separarTelefone(pre.telefone || "");
+  var ddiAgSel = telAgPartes.ddi || ddiDoFuso(fusoInicial);
   var ehAdmin = state.usuario.papel === "administrador";
   var listaClientes = state.clientes.map(function(c){
     return '<option value="' + esc(c.nome) + '">';
@@ -782,7 +834,7 @@ function abrirFichaAgendamento(pre){
     '<input id="agNome" list="listaClientes" type="text" value="' + esc(pre.clienteNome || "") + '" placeholder="Nome do cliente">' +
     '<datalist id="listaClientes">' + listaClientes + '</datalist>' +
     '<label>Telefone / WhatsApp</label>' +
-    '<input id="agTelefone" type="tel" value="' + esc(pre.telefone || "") + '" placeholder="(00) 00000-0000">' +
+    '<div style="display:flex; gap:8px;"><select id="agDDI" style="flex:0 0 auto; width:138px;">' + opcoesDDI(ddiAgSel) + '</select><input id="agTelefone" type="tel" style="flex:1;" value="' + esc(telAgPartes.numero) + '" placeholder="Número com DDD"></div>' +
     '<div class="duas-col"><div><label>Data</label>' +
     '<input id="agData" type="date" value="' + esc(pre.data || diaSelecionado) + '"></div>' +
     '<div><label>Hora</label>' +
@@ -830,7 +882,14 @@ function abrirFichaAgendamento(pre){
     var c = state.clientes.find(function(x){
       return x.nome.toLowerCase() === $("agNome").value.trim().toLowerCase();
     });
-    if(c){ clienteId = c.id; if(!$("agTelefone").value) $("agTelefone").value = c.telefone || ""; }
+    if(c){
+      clienteId = c.id;
+      if(!$("agTelefone").value && c.telefone){
+        var pt = separarTelefone(c.telefone);
+        $("agTelefone").value = pt.numero;
+        if(pt.ddi) $("agDDI").value = pt.ddi;
+      }
+    }
     else clienteId = "";
   });
 
@@ -839,7 +898,7 @@ function abrirFichaAgendamento(pre){
       id: pre.id || "",
       clienteId: clienteId,
       clienteNome: $("agNome").value.trim(),
-      telefone: $("agTelefone").value.trim(),
+      telefone: juntarTelefone($("agDDI").value, $("agTelefone").value),
       data: $("agData").value,
       hora: $("agHora").value,
       duracaoMin: Number($("agDuracao").value),
@@ -985,21 +1044,26 @@ function renderDetalheCliente(c){
 }
 
 function abrirFichaCliente(c){
+  var telPartes = separarTelefone(c ? c.telefone : "");
+  var ddiSel = telPartes.ddi || ddiDoFuso(c && c.fuso ? c.fuso : "America/Sao_Paulo");
   abrirModal(
     '<button class="fechar" onclick="fecharModal()">×</button>' +
     '<h2>' + (c ? "Editar cliente" : "Novo cliente") + '</h2>' +
     '<label>Nome</label><input id="fcNome" type="text" value="' + esc(c ? c.nome : "") + '">' +
-    '<label>Telefone / WhatsApp</label><input id="fcTelefone" type="tel" value="' + esc(c ? c.telefone : "") + '">' +
+    '<label>Telefone / WhatsApp</label><div style="display:flex; gap:8px;"><select id="fcDDI" style="flex:0 0 auto; width:138px;">' + opcoesDDI(ddiSel) + '</select><input id="fcTelefone" type="tel" style="flex:1;" value="' + esc(telPartes.numero) + '" placeholder="Número com DDD"></div>' +
     '<label>E-mail</label><input id="fcEmail" type="email" value="' + esc(c ? c.email : "") + '">' +
     '<label>Fuso horário da cliente</label><select id="fcFuso">' + opcoesFuso(c && c.fuso ? c.fuso : "America/Sao_Paulo") + '</select>' +
     '<label>Observações</label><textarea id="fcObs" rows="3">' + esc(c ? c.observacoes : "") + '</textarea>' +
     '<div class="acoes-linha"><button class="btn" id="fcSalvar" type="button">Salvar</button></div>'
   );
+  $("fcFuso").addEventListener("change", function(){
+    if(!$("fcTelefone").value.trim()) $("fcDDI").value = ddiDoFuso($("fcFuso").value);
+  });
   $("fcSalvar").addEventListener("click", function(){
     var dados = {
       id: c ? c.id : "",
       nome: $("fcNome").value.trim(),
-      telefone: $("fcTelefone").value.trim(),
+      telefone: juntarTelefone($("fcDDI").value, $("fcTelefone").value),
       email: $("fcEmail").value.trim(),
       fuso: $("fcFuso").value,
       observacoes: $("fcObs").value.trim(),
