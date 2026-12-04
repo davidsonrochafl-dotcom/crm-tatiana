@@ -325,10 +325,13 @@
       </div>
       <div class="cartao">
         <h2>Moeda dos valores</h2>
-        <label>Moeda usada no CRM</label>
+        <label>Moeda padrão (cada atendimento pode ter a sua, no campo Valor e moeda da ficha)</label>
         <select id="selMoeda">
           <option value="BRL">Real (R$)</option>
-          <option value="USD">Dólar (US$)</option>
+          <option value="USD">Dólar americano (US$)</option>
+          <option value="CAD">Dólar canadense (CA$)</option>
+          <option value="EUR">Euro (€)</option>
+          <option value="GBP">Libra (£)</option>
         </select>
       </div>
     </section>
@@ -377,14 +380,37 @@ function fmtDataLonga(iso){
   var meses = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   return dias[d.getDay()] + ", " + d.getDate() + " de " + meses[d.getMonth()];
 }
-function fmtMoeda(v){
-  var moeda = state && state.moeda ? state.moeda : "BRL";
+var MOEDAS = [
+  { cod:"BRL", rotulo:"Real (R$)", local:"pt-BR", simbolo:"R$ " },
+  { cod:"USD", rotulo:"Dólar americano (US$)", local:"pt-BR", simbolo:"US$ " },
+  { cod:"CAD", rotulo:"Dólar canadense (CA$)", local:"pt-BR", simbolo:"CA$ " },
+  { cod:"EUR", rotulo:"Euro (€)", local:"pt-BR", simbolo:"€ " },
+  { cod:"GBP", rotulo:"Libra (£)", local:"pt-BR", simbolo:"£ " }
+];
+function infoMoeda(cod){
+  cod = String(cod || "").toUpperCase();
+  for(var i = 0; i < MOEDAS.length; i++) if(MOEDAS[i].cod === cod) return MOEDAS[i];
+  return null;
+}
+function fmtMoeda(v, cod){
+  var info = infoMoeda(cod) || infoMoeda(state && state.moeda) || MOEDAS[0];
   try {
-    return Number(v || 0).toLocaleString(moeda === "USD" ? "en-US" : "pt-BR",
-      { style:"currency", currency: moeda });
+    return Number(v || 0).toLocaleString(info.local, { style:"currency", currency: info.cod });
   } catch(e){
-    return (moeda === "USD" ? "US$ " : "R$ ") + Number(v || 0).toFixed(2);
+    return info.simbolo + Number(v || 0).toFixed(2);
   }
+}
+function opcoesMoeda(sel){
+  return MOEDAS.map(function(m){
+    return '<option value="' + m.cod + '"' + (m.cod === sel ? " selected" : "") + '>' + m.rotulo + '</option>';
+  }).join("");
+}
+function fmtTotaisPorMoeda(obj){
+  var partes = [];
+  MOEDAS.forEach(function(m){
+    if(obj && obj[m.cod]) partes.push(fmtMoeda(obj[m.cod], m.cod));
+  });
+  return partes.length ? partes.join(" · ") : fmtMoeda(0);
 }
 function soDigitos(s){ return String(s || "").replace(/\D/g,""); }
 function linkWhats(telefone){
@@ -666,7 +692,7 @@ function linhaAtendimento(a, comBandeira){
       '<strong style="font-weight:400;">' + esc(a.clienteNome) + '</strong><br>' +
       '<span style="font-size:13px;color:var(--texto-suave);">' + fmtData(v.data) + ' · ' + esc(v.hora) +
       (nota ? ' · ' + esc(nota) : '') + '</span></div>' +
-    '<div class="valor">' + fmtMoeda(a.valor) + '</div></div>';
+    '<div class="valor">' + fmtMoeda(a.valor, a.moeda) + '</div></div>';
 }
 function renderInicio(){
   var r = state.resumo;
@@ -676,8 +702,8 @@ function renderInicio(){
   $("listaSemana").innerHTML = r.atendidosSemana.length
     ? r.atendidosSemana.map(function(a){ return linhaAtendimento(a, false); }).join("")
     : '<div class="vazio">Nenhum atendimento concluído nesta semana ainda.</div>';
-  $("resRecebido").textContent = fmtMoeda(r.recebidoMes);
-  $("resPendente").textContent = fmtMoeda(r.pendenteMes);
+  $("resRecebido").textContent = r.recebidoPorMoeda ? fmtTotaisPorMoeda(r.recebidoPorMoeda) : fmtMoeda(r.recebidoMes);
+  $("resPendente").textContent = r.pendentePorMoeda ? fmtTotaisPorMoeda(r.pendentePorMoeda) : fmtMoeda(r.pendenteMes);
   // Próxima consulta (horários já convertidos p/ o fuso dela)
   var agoraMs = Date.now();
   var futuros = state.agendamentos
@@ -756,7 +782,7 @@ function renderDia(){
     return '<div class="slot' + (a.pago ? " pago" : "") + '" data-ag="' + esc(a.id) + '">' +
       '<span class="hora">' + esc(x.v.hora) + '</span>' +
       '<span class="quem"><span class="nome">' + esc(a.clienteNome) + '</span><br>' +
-      '<span class="det">' + esc(a.duracaoMin) + ' min · ' + fmtMoeda(a.valor) +
+      '<span class="det">' + esc(a.duracaoMin) + ' min · ' + fmtMoeda(a.valor, a.moeda) +
       (a.pago ? ' · pago' : ' · pendente') +
       (nota ? '<br>' + esc(nota) : '') + '</span></span>' +
       (a.pago ? '<span class="check">✓</span>' : '') + '</div>';
@@ -848,8 +874,9 @@ function abrirFichaAgendamento(pre){
         return '<option value="' + m + '"' + (Number(pre.duracaoMin || 50) === m ? " selected" : "") + '>' + m + ' min</option>';
       }).join("") +
     '</select></div>' +
-    '<div><label>Valor</label>' +
-    '<input id="agValor" type="number" min="0" step="0.01" value="' + (pre.valor != null ? pre.valor : "") + '" placeholder="0,00"></div></div>' +
+    '<div><label>Valor e moeda</label>' +
+    '<div style="display:flex; gap:6px;"><input id="agValor" type="number" min="0" step="0.01" value="' + (pre.valor != null ? pre.valor : "") + '" placeholder="0,00" style="flex:1; min-width:0;">' +
+    '<select id="agMoeda" style="width:118px;">' + opcoesMoeda(pre.moeda || (state && state.moeda) || "BRL") + '</select></div></div></div>' +
     (ehAdmin
       ? '<label>Terapeuta</label><select id="agTerapeuta">' + opcoesTerapeuta(pre.terapeutaCodigo || state.usuario.codigo) + '</select>'
       : '<input type="hidden" id="agTerapeuta" value="' + esc(state.usuario.codigo) + '">') +
@@ -889,6 +916,10 @@ function abrirFichaAgendamento(pre){
         $("agTelefone").value = pt.numero;
         if(pt.ddi) $("agDDI").value = pt.ddi;
       }
+      // Moeda: usa a do atendimento mais recente desta cliente, se houver.
+      var ult = null;
+      state.agendamentos.forEach(function(x){ if(x.clienteId === c.id && x.moeda) ult = x; });
+      if(ult) $("agMoeda").value = ult.moeda;
     }
     else clienteId = "";
   });
@@ -903,6 +934,7 @@ function abrirFichaAgendamento(pre){
       hora: $("agHora").value,
       duracaoMin: Number($("agDuracao").value),
       valor: parseFloat($("agValor").value) || 0,
+      moeda: $("agMoeda").value,
       terapeutaCodigo: $("agTerapeuta").value,
       observacoes: $("agObs").value.trim(),
       fuso: $("agFuso").value,
@@ -929,7 +961,7 @@ function abrirDetalheAgendamento(a){
       fmtDataLonga(a.data) + ' · ' + esc(a.hora) + ' · ' + esc(a.duracaoMin) + ' min</p>' +
     blocoFusoHtml(a) +
     (a.telefone ? '<p style="font-size:14px;">📞 ' + esc(a.telefone) + '</p>' : '') +
-    '<p style="font-size:15px;">Valor: <strong style="font-weight:400;">' + fmtMoeda(a.valor) + '</strong></p>' +
+    '<p style="font-size:15px;">Valor: <strong style="font-weight:400;">' + fmtMoeda(a.valor, a.moeda) + '</strong></p>' +
     (a.observacoes ? '<p style="font-size:14px;">' + esc(a.observacoes) + '</p>' : '') +
     '<div class="chave-pago' + (a.pago ? " pago" : "") + '">' +
       '<span>' + (a.pago ? 'Pago ✓' : 'Pendente') + '</span>' +
